@@ -43,3 +43,11 @@
 ## 實機待測項目
 
 - iPhone / iPad Safari 與 Android Chrome 實機加入主畫面安裝與離線單檔驗證（目前已完成 Headless Chromium 雙端 `1280×800`、`390×844`、`844×390` 與離線快取測試）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T18:26:41.359Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/se-vab-sjuklon（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/se-vab-sjuklon/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs se-vab-sjuklon --sync --queue` 投遞至 `webApps` 待合批收錄。
