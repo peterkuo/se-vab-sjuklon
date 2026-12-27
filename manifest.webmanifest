@@ -1,6 +1,6 @@
 {
-  "name": "se-vab-sjuklon",
-  "short_name": "se-vab-sjuklon",
+  "name": "SE Sjuklön & VAB Calc",
+  "short_name": "Sjuklön & VAB",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

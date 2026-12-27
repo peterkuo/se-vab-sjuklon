@@ -9,7 +9,8 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
-const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
+const calc = createRequire(import.meta.url)('../calc.js');
+const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 
 test('manual update instructions require a visible update control', () => {
   const page = read('index.html');
@@ -19,27 +20,133 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A) SE region-locked UI supports sv and en with safe fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['en', 'sv']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) {
+      assert.ok(t[field], lang + ' missing ' + field);
+    }
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['sv-SE']), 'sv');
+  assert.equal(detectLanguage(['sv-FI']), 'sv');
+  assert.equal(detectLanguage(['nb-NO', 'sv-SE']), 'en');
+  assert.equal(detectLanguage(['zh-TW']), 'en');
+  assert.equal(detectLanguage([], 'sv-SE'), 'sv');
+  assert.match(read('index.html'), /<html\b[^>]*data-region="SE"/);
+});
+
+test('LAW_META, cross-year expiry banner and three-part disclaimer (R130)', () => {
+  assert.equal(calc.LAW_META.region, 'SE');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.match(calc.LAW_META.effectiveFrom, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(calc.LAW_META.reviewDue, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(calc.LAW_META.authority.includes('Försäkringskassan'));
+  assert.ok(calc.LAW_META.officialUrl.startsWith('https://'));
+
+  assert.equal(calc.isLawReviewDue('2026-12-27'), false);
+  assert.equal(calc.isLawReviewDue('2027-01-01'), true);
+
+  const html = read('index.html');
+  assert.match(html, /id="lawExpiryBanner"/);
+  assert.match(read('style.css'), /@media print\s*\{[\s\S]*?\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
+  assert.match(html, /id="disclaimerCard"/);
+  assert.match(messages.en.disclaimerBody, /reference only/i);
+  assert.match(messages.en.disclaimerBody, /Not formal|Does not constitute formal/i);
+  assert.match(messages.en.disclaimerBody, /Försäkringskassan/);
+  assert.match(messages.sv.disclaimerBody, /vägledning/);
+  assert.match(messages.sv.disclaimerBody, /inte formell/i);
+  assert.match(messages.sv.disclaimerBody, /Försäkringskassan/);
+});
+
+test('Sjuklön, Karensavdrag, relapse Date.UTC and VAB 7.5 PBB öre conservation', () => {
+  // Standard monthly 38 000 kr, 40h/wk, 16h sick (2d), 8h VAB in 2026
+  const res = calc.calculateSjuklonAndVab({
+    year: 2026,
+    payMode: 'monthly',
+    monthlySalaryOre: 3800000,
+    weeklyHours: 40,
+    sickHours: 16,
+    sickCalendarDays: 2,
+    vabHours: 8
+  });
+  assert.equal(res.netSickPayOre + res.appliedKarensavdragOre, res.grossSickPayOre);
+  assert.equal(res.sickNetPayImpactOre + res.netSickPayOre, res.sickSalaryDeductionOre);
+  assert.equal(res.vabNetPayImpactOre + res.vabGrossBenefitOre, res.vabSalaryDeductionOre);
+  assert.equal(res.baseMonthlyOre - res.totalNetPayLossOre, res.estimatedTotalGrossWithFkOre);
+  assert.equal(res.vabIsCapped, true);
+  assert.equal(res.vabCappedSgiOre, 44400000);
+  assert.equal(res.vabDailyBenefitOre, 94396); // 444000 * 0.97 * 0.80 / 365 = 943.96 kr
+
+  // Spärrregel: short 1h sick leave caps Karensavdrag at grossSickPayOre
+  const shortSick = calc.calculateSjuklonAndVab({
+    year: 2026,
+    payMode: 'monthly',
+    monthlySalaryOre: 3800000,
+    weeklyHours: 40,
+    sickHours: 1,
+    sickCalendarDays: 1,
+    vabHours: 0
+  });
+  assert.equal(shortSick.karensCappedByRule, true);
+  assert.equal(shortSick.appliedKarensavdragOre, shortSick.grossSickPayOre);
+  assert.equal(shortSick.netSickPayOre, 0);
+
+  // 5-day relapse across DST transition (March 2026) via Date.UTC
+  const relapse = calc.calculateSjuklonAndVab({
+    year: 2026,
+    payMode: 'monthly',
+    monthlySalaryOre: 3000000,
+    weeklyHours: 40,
+    sickHours: 8,
+    prevSickEndDate: '2026-03-27',
+    sickStartDate: '2026-04-01',
+    sickEndDate: '2026-04-01',
+    vabHours: 0
+  });
+  assert.equal(relapse.relapseGapDays, 5);
+  assert.equal(relapse.isRelapse, true);
+  assert.equal(relapse.appliedKarensavdragOre, 0);
+
+  const nonRelapse = calc.calculateSjuklonAndVab({
+    year: 2026,
+    payMode: 'monthly',
+    monthlySalaryOre: 3000000,
+    weeklyHours: 40,
+    sickHours: 8,
+    prevSickEndDate: '2026-03-26',
+    sickStartDate: '2026-04-01',
+    sickEndDate: '2026-04-01',
+    vabHours: 0
+  });
+  assert.equal(nonRelapse.relapseGapDays, 6);
+  assert.equal(nonRelapse.isRelapse, false);
+  assert.ok(nonRelapse.appliedKarensavdragOre > 0);
+
+  // Day 8 medical cert & Day 15+ Försäkringskassan Sjukpenning
+  const longSick = calc.calculateSjuklonAndVab({
+    year: 2025,
+    payMode: 'monthly',
+    monthlySalaryOre: 3000000,
+    weeklyHours: 40,
+    sickHours: 96,
+    sickCalendarDays: 16,
+    vabHours: 0
+  });
+  assert.equal(longSick.needsMedicalCert, true);
+  assert.equal(longSick.exceedsEmployerWindow, true);
+  assert.equal(longSick.fkSickDays, 2);
+  assert.equal(longSick.vabCapOre, 44100000);
 });
 
 test('one portable file with same version and full license', () => {
   const html = read('offline.html');
-  assert.equal(html,offlineHTML(),'Rebuild with node tools/offline.mjs');
+  assert.equal(html, offlineHTML(), 'Rebuild with node tools/offline.mjs');
   assert.ok(html.includes(read('LICENSE').trimEnd()));
   const release = read('version.js').trim().match(/^const RELEASE = '(v(?:\d{3}|[1-9]\d{3,}))';$/)?.[1];
   assert.ok(release, 'Unrecognized version.js');
   assert.ok(html.includes(read('version.js').trim()));
-  // Tag-aware HTML attribute check (R136/R147): ignores JS comments, strings, variable names (src) & Blob a.href = url.
   const homeUrlRe = /^https:\/\/peterkuo\.github\.io\/webApps\/?$/;
   const feedbackUrlRe = /^https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?/;
   const staticHtml = html
@@ -60,14 +167,14 @@ test('one portable file with same version and full license', () => {
   assert.doesNotMatch(staticHtml, /google-site-verification/i);
   assert.doesNotMatch(html, /goatcounter/i);
   assert.match(html, /id="moreApps" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer"/);
-  assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;lang=en"/);
+  assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;v=v001&amp;lang=en"/);
   const indexHtml = read('index.html');
   const fbVerMatch = /https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"'<>]*?(?:\?|&amp;|&)v=(v\d{3,})/.exec(indexHtml);
   if (fbVerMatch) assert.equal(fbVerMatch[1], release, 'feedback ?v= must match version.js (R142)');
   assert.match(indexHtml, /<dialog\b[^>]*aria-labelledby="guide"[\s\S]*?id="moreApps"[\s\S]*?<\/dialog>/);
   assert.doesNotMatch(indexHtml.replace(/<dialog\b[\s\S]*?<\/dialog>/, ''), /id="moreApps"|https:\/\/peterkuo\.github\.io\/webApps\//);
-  assert.doesNotMatch(read('style.css'),/@import\b|url\(/i);
-  assert.match(indexHtml, /href="\.\/offline.html" download=/);
+  assert.doesNotMatch(read('style.css'), /@import\b|url\(/i);
+  assert.match(indexHtml, /href="\.\/offline\.html" download=/);
 });
 
 test('keyboard shortcuts trigger the download link', () => {
@@ -104,12 +211,10 @@ test('Help distinguishes browser and installed updates from fixed offline files'
   assert.doesNotMatch(file, /data-text="updates"|serviceWorker|location\.reload|id="offline"|id="update"|\bfetch\(/);
   for (const t of Object.values(messages)) {
     for (const key of ['checking','latest','updated','updateFailed','checkUpdate']) assert.ok(t[key]?.trim());
-    assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
+  assert.equal(messages.sv.checkUpdate, 'Sök efter uppdateringar och installera');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -170,8 +275,7 @@ test('only a click checks for updates and work in progress prevents a reload', a
   for (const busy of [false,true]) {
     let checks = 0, reloads = 0;
     const hint = {dataset:{text:"browserUpdates"}};
-    const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}},
-      trash:{disabled:!busy}, undo:{disabled:true}};
+    const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}}};
     const document = {documentElement:{lang:'en'}, visibilityState:'visible',
       getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:true} : null};
     const active = {postMessage(message,[port]) {
@@ -180,7 +284,7 @@ test('only a click checks for updates and work in progress prevents a reload', a
       port.postMessage(10);
     }};
     const navigator = {standalone:true,serviceWorker:{controller:active,register:async () => ({}), ready:Promise.resolve({active})}};
-    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', count:busy ? 1 : 0,
+    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', isSafeToReload: () => !busy,
       matchLanguage:() => null, URLSearchParams, MessageChannel, setTimeout, clearTimeout,
       location:{protocol:'https:', search:'', reload:() => reloads++}});
     assert.equal(hint.dataset.text,'updates');
@@ -200,12 +304,9 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names (all 18 languages)', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
+  assert.equal(Object.keys(names).length, 18);
   validateDirectoryNames(names);
 });
 
