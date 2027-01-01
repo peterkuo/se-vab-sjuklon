@@ -1,0 +1,281 @@
+{
+  "amount": {
+    "digits": 2,
+    "decimal": ".",
+    "group": " ",
+    "allowGrouping": false,
+    "allowSpaceGrouping": false,
+    "signed": false,
+    "empty": null,
+    "zero": null,
+    "grouped": [
+      "40,000.00",
+      null
+    ],
+    "min": "100",
+    "max": "50000000",
+    "extra": [
+      [
+        "1.00",
+        100
+      ],
+      [
+        "30000",
+        3000000
+      ],
+      [
+        "37000.00",
+        3700000
+      ],
+      [
+        "52000.50",
+        5200050
+      ],
+      [
+        "0",
+        null
+      ],
+      [
+        "-1.00",
+        null
+      ],
+      [
+        "40000.123",
+        null
+      ]
+    ],
+    "basis": "SE-SEK-SALARY: Strict positive SEK monthly salary parser (1.00..500000.00, 2 decimal places / öre, ungrouped, unsigned)"
+  },
+  "fields": {
+    "monthlySalaryField": {
+      "field": "monthlySalarySek",
+      "outputId": "netEmployerSickPaySek",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "52000.00",
+        768000
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "0",
+          null
+        ],
+        [
+          "-100.00",
+          null
+        ],
+        [
+          "500000.01",
+          null
+        ],
+        [
+          "40,000.00",
+          null
+        ],
+        [
+          "40000.123",
+          null
+        ]
+      ],
+      "basis": "Gross monthly salary in SEK (1.00..500000.00, ungrouped, <=2dp)"
+    },
+    "sickWorkdaysField": {
+      "field": "sickWorkdays",
+      "outputId": "netEmployerSickPaySek",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "0",
+        0
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "11",
+          null
+        ],
+        [
+          "2.5",
+          null
+        ]
+      ],
+      "basis": "Employer sick workdays within Days 1–14 (integer 0..10)"
+    },
+    "vabDaysField": {
+      "field": "vabDays",
+      "outputId": "vabTotalBenefitSek",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "5",
+        662585
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "121",
+          null
+        ],
+        [
+          "1.5",
+          null
+        ]
+      ],
+      "basis": "Full VAB days claimed from Försäkringskassan (integer 0..120)"
+    },
+    "relapseField": {
+      "field": "relapseWithin5Days",
+      "outputId": "appliedKarensavdragSek",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "true",
+        0
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "yes",
+          null
+        ],
+        [
+          "1",
+          null
+        ]
+      ],
+      "basis": "5-day relapse rule enum (false / true)"
+    },
+    "vabFormulaField": {
+      "field": "vabFormula",
+      "outputId": "vabDailySelectedSek",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "approx_80",
+        136615
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "80",
+          null
+        ],
+        [
+          "statutory",
+          null
+        ]
+      ],
+      "basis": "VAB formula mode enum (statutory_776 / approx_80)"
+    },
+    "applyTaxField": {
+      "field": "applyTaxEstimate",
+      "outputId": "estTaxSek",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "true",
+        1053419
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "yes",
+          null
+        ],
+        [
+          "1",
+          null
+        ]
+      ],
+      "basis": "Preliminary tax estimate toggle (false / true)"
+    },
+    "taxRateField": {
+      "field": "taxRatePct",
+      "outputId": "estTaxSek",
+      "evaluationDate": "2026-06-01",
+      "valid": [
+        "30",
+        0
+      ],
+      "cases": [
+        [
+          "",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "66",
+          null
+        ],
+        [
+          "30.5",
+          null
+        ]
+      ],
+      "basis": "Flat preliminary tax rate percentage (integer 0..65)"
+    }
+  },
+  "boundaries": {
+    "vabCapCliff": {
+      "field": "monthlySalarySek",
+      "outputId": "vabCappedAnnualSek",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "36999.99",
+        44399988
+      ],
+      "at": [
+        "37000.00",
+        44400000
+      ],
+      "after": [
+        "37000.01",
+        44400000
+      ],
+      "basis": "2026 VAB 7.5 PBB ceiling at SEK 444,000/yr (SEK 37,000/mo): <=37,000 uncapped; >37,000 capped at 444,000"
+    },
+    "medicalCertCliff": {
+      "field": "sickWorkdays",
+      "outputId": "needsMedicalCert",
+      "evaluationDate": "2026-06-01",
+      "before": [
+        "5",
+        false
+      ],
+      "at": [
+        "6",
+        true
+      ],
+      "after": [
+        "7",
+        true
+      ],
+      "basis": "Läkarintyg medical certificate threshold at 6 workdays (calendar Day 8+ in a standard 5-day workweek)"
+    }
+  }
+}

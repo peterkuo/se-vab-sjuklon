@@ -1,0 +1,74 @@
+{
+  "version": "1.2.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "SE-SEK-SALARY: Strict positive SEK monthly salary parser (1.00..500000.00, 2 decimal places / öre, ungrouped, unsigned)",
+      "regional": true
+    },
+    "monthlySalaryField": {
+      "kind": "field",
+      "basis": "Gross monthly salary in SEK (1.00..500000.00, ungrouped, <=2dp)",
+      "regional": true
+    },
+    "sickWorkdaysField": {
+      "kind": "field",
+      "basis": "Employer sick workdays within Days 1–14 (integer 0..10)",
+      "regional": true
+    },
+    "vabDaysField": {
+      "kind": "field",
+      "basis": "Full VAB days claimed from Försäkringskassan (integer 0..120)",
+      "regional": true
+    },
+    "relapseField": {
+      "kind": "field",
+      "basis": "5-day relapse rule enum (false / true)",
+      "regional": true
+    },
+    "vabFormulaField": {
+      "kind": "field",
+      "basis": "VAB formula mode enum (statutory_776 / approx_80)",
+      "regional": true
+    },
+    "applyTaxField": {
+      "kind": "field",
+      "basis": "Preliminary tax estimate toggle (false / true)",
+      "regional": true
+    },
+    "taxRateField": {
+      "kind": "field",
+      "basis": "Flat preliminary tax rate percentage (integer 0..65)",
+      "regional": true
+    },
+    "vabCapCliff": {
+      "kind": "boundary",
+      "basis": "2026 VAB 7.5 PBB ceiling at SEK 444,000/yr (SEK 37,000/mo): <=37,000 uncapped; >37,000 capped at 444,000",
+      "regional": true
+    },
+    "medicalCertCliff": {
+      "kind": "boundary",
+      "basis": "Läkarintyg medical certificate threshold at 6 workdays (calendar Day 8+ in a standard 5-day workweek)",
+      "regional": true
+    }
+  }
+}

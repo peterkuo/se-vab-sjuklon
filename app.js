@@ -1,678 +1,487 @@
 'use strict';
 
 (() => {
-  const STORAGE_KEY = 'se-vab-sjuklon.state.v1';
-  const LANG_KEY = 'se-vab-sjuklon.language';
-  const SCHEMA_VERSION = 1;
+  const calc = globalThis.seVabSjuklonCalc;
+  const shell = globalThis.calcKitShell;
+  const desc = globalThis.CalculatorDescriptor;
+  if (!calc || !shell || !desc) return;
 
-  const el = id => document.getElementById(id);
-  const dialog = document.querySelector('dialog');
-  const language = el('language');
-  const toast = el('toast');
-  let toastTimer = 0;
+  const { STORAGE_KEYS, PRESETS } = calc;
+  const FIELD_IDS = (desc.inputs || []).map(f => f.id);
+  const DEFAULT_STATE = Object.freeze(
+    Object.fromEntries((desc.inputs || []).map(f => [f.id, String(f.default)]))
+  );
 
-  function showToast(message, durationMs = 1900) {
-    if (!toast) return;
-    clearTimeout(toastTimer);
-    toast.textContent = String(message ?? '');
-    if (typeof toast.showPopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-      try { toast.showPopover(); } catch {}
-    }
-    toast.classList.add('show');
-    toastTimer = setTimeout(() => {
-      toast.classList.remove('show');
-      if (typeof toast.hidePopover === 'function') {
-        try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  function createDefaultState() {
+    return { ...DEFAULT_STATE };
+  }
+
+  const stateSchema = {
+    isValidV2: raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+      for (const k of FIELD_IDS) {
+        if (!Object.prototype.hasOwnProperty.call(raw, k)) return false;
+        if (typeof raw[k] !== 'string') return false;
       }
-    }, durationMs);
-  }
+      return calc.compute(raw).ok === true;
+    },
+    runtimeToV2: rt => Object.fromEntries(FIELD_IDS.map(k => [k, String(rt[k] ?? '')])),
+    v2ToRuntime: v2 => Object.fromEntries(FIELD_IDS.map(k => [k, String(v2[k] ?? '')]))
+  };
 
-  function defaultSampleState() {
-    return {
-      schemaVersion: SCHEMA_VERSION,
-      year: 2026,
-      payMode: 'monthly',
-      monthlySalaryOre: 3800000, // 38 000 kr/mo (slightly above 7.5 PBB 37 000 kr cap)
-      hourlyWageOre: 22000,
-      weeklyHours: 40,
-      sickHours: 16,
-      sickCalendarDays: 2,
-      relapseWithin5Days: false,
-      sickStartDate: '',
-      sickEndDate: '',
-      prevSickEndDate: '',
-      vabHours: 8,
-      useCustomSgi: false,
-      customAnnualSgiOre: 45600000,
-      applyTaxEstimate: false,
-      taxRatePct: 30
-    };
-  }
-
-  function emptyState() {
-    return {
-      schemaVersion: SCHEMA_VERSION,
-      year: 2026,
-      payMode: 'monthly',
-      monthlySalaryOre: 0,
-      hourlyWageOre: 0,
-      weeklyHours: 40,
-      sickHours: 0,
-      sickCalendarDays: 0,
-      relapseWithin5Days: false,
-      sickStartDate: '',
-      sickEndDate: '',
-      prevSickEndDate: '',
-      vabHours: 0,
-      useCustomSgi: false,
-      customAnnualSgiOre: 0,
-      applyTaxEstimate: false,
-      taxRatePct: 30
-    };
-  }
-
-  function sanitizeState(raw) {
-    const base = defaultSampleState();
-    if (!raw || typeof raw !== 'object') return base;
-    return {
-      schemaVersion: SCHEMA_VERSION,
-      year: raw.year === 2025 ? 2025 : 2026,
-      payMode: raw.payMode === 'hourly' ? 'hourly' : 'monthly',
-      monthlySalaryOre: Math.max(0, Math.min(9999999999, Math.round(Number(raw.monthlySalaryOre) || 0))),
-      hourlyWageOre: Math.max(0, Math.min(99999999, Math.round(Number(raw.hourlyWageOre) || 0))),
-      weeklyHours: Math.max(1, Math.min(80, Number(raw.weeklyHours) || 40)),
-      sickHours: Math.max(0, Math.min(500, Number(raw.sickHours) || 0)),
-      sickCalendarDays: Math.max(0, Math.min(365, Math.round(Number(raw.sickCalendarDays) || 0))),
-      relapseWithin5Days: Boolean(raw.relapseWithin5Days),
-      sickStartDate: typeof raw.sickStartDate === 'string' && parseIsoDateUTC(raw.sickStartDate) !== null ? raw.sickStartDate : '',
-      sickEndDate: typeof raw.sickEndDate === 'string' && parseIsoDateUTC(raw.sickEndDate) !== null ? raw.sickEndDate : '',
-      prevSickEndDate: typeof raw.prevSickEndDate === 'string' && parseIsoDateUTC(raw.prevSickEndDate) !== null ? raw.prevSickEndDate : '',
-      vabHours: Math.max(0, Math.min(500, Number(raw.vabHours) || 0)),
-      useCustomSgi: Boolean(raw.useCustomSgi),
-      customAnnualSgiOre: Math.max(0, Math.min(9999999999, Math.round(Number(raw.customAnnualSgiOre) || 0))),
-      applyTaxEstimate: Boolean(raw.applyTaxEstimate),
-      taxRatePct: Math.max(0, Math.min(65, Number(raw.taxRatePct) ?? 30))
-    };
-  }
-
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultSampleState();
-      return sanitizeState(JSON.parse(raw));
-    } catch {
-      return defaultSampleState();
-    }
-  }
-
-  function saveState(st) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
-    } catch {}
-  }
-
-  let state = loadState();
+  const storage = shell.createStorageAdapter(STORAGE_KEYS, stateSchema);
+  let currentLang = 'sv';
+  let runtime = createDefaultState();
+  let drafts = {};
   let undoSnapshot = null;
-  let activeTab = 'tabSjuklon';
-  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-  try { choice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
+  let undoTimer = null;
+  let lastResult = null;
 
-  function currentLang() {
-    return choice || detectLanguage(navigator.languages, navigator.language);
+  function getDict() {
+    const m = typeof messages !== 'undefined' ? messages : {};
+    return m[currentLang] || m.sv || m.en || {};
   }
 
-  function fmtTpl(str, vars = {}) {
-    return String(str ?? '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
+  function formatSekOre(ore) {
+    const n = Number(ore);
+    if (!Number.isFinite(n)) return '—';
+    const neg = n < 0;
+    const abs = Math.round(Math.abs(n));
+    const whole = Math.floor(abs / 100);
+    const rem = String(abs % 100).padStart(2, '0');
+    const sep = currentLang === 'sv' ? '\u00a0' : ',';
+    const dec = currentLang === 'sv' ? ',' : '.';
+    const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+    return (neg ? '-' : '') + grouped + dec + rem + ' kr';
   }
 
-  function translate() {
-    const code = currentLang();
-    const t = messages[code];
-    document.documentElement.lang = code;
+  function setLang(lang, persist = true) {
+    currentLang = (lang === 'en' || lang === 'zh-TW') ? lang : 'sv';
+    document.documentElement.lang = currentLang;
     document.documentElement.dir = 'ltr';
-    if (language) {
-      language.options[0].textContent = t.auto;
-      language.value = choice || 'auto';
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = currentLang;
+    if (persist) storage.safeSet(STORAGE_KEYS.lang, currentLang);
+    const d = getDict();
+    if (d.title) document.title = d.title;
+    document.querySelectorAll('[data-text]').forEach(el => {
+      const k = el.dataset.text;
+      if (k && d[k]) el.textContent = d[k];
+    });
+    document.querySelectorAll('[data-title]').forEach(el => {
+      const k = el.dataset.title;
+      if (k && d[k]) el.title = d[k];
+    });
+    render();
+  }
+
+  function armUndo(prevRuntime, prevDrafts) {
+    undoSnapshot = { runtime: { ...prevRuntime }, drafts: { ...prevDrafts } };
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => { undoSnapshot = null; renderAlerts(); }, 8000);
+  }
+
+  function syncInputsToDom() {
+    const st = storage.getState();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = Object.prototype.hasOwnProperty.call(drafts, id) ? drafts[id] : runtime[id];
+      if (el.value !== String(val)) el.value = String(val);
+      el.setAttribute('aria-invalid', Object.prototype.hasOwnProperty.call(drafts, id) ? 'true' : 'false');
+    });
+
+    const toggle = document.getElementById('saveToggle');
+    if (toggle) toggle.checked = st.storageOptIn;
+    const hasSavedControls = st.storageOptIn || st.storageCorruptError || st.conflictPending || st.clearFailedError;
+    const clearBtn = document.getElementById('clearSavedBtn');
+    const confirmBtn = document.getElementById('confirmClearBtn');
+    const cancelBtn = document.getElementById('cancelClearBtn');
+    if (clearBtn) clearBtn.hidden = !hasSavedControls || st.pendingClearConfirm;
+    if (confirmBtn) confirmBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+    if (cancelBtn) cancelBtn.hidden = !hasSavedControls || !st.pendingClearConfirm;
+  }
+
+  function renderAlerts() {
+    const host = document.getElementById('alertHost');
+    if (!host) return;
+    host.textContent = '';
+    const d = getDict();
+    const st = storage.getState();
+
+    if (undoSnapshot) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.undoNotice;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-sm';
+      btn.textContent = d.undoBtn;
+      btn.onclick = () => {
+        if (!undoSnapshot) return;
+        runtime = { ...undoSnapshot.runtime };
+        drafts = { ...undoSnapshot.drafts };
+        undoSnapshot = null;
+        clearTimeout(undoTimer);
+        if (storage.getState().storageOptIn && Object.keys(drafts).length === 0) {
+          storage.writeStateV2(runtime, false);
+        }
+        render();
+      };
+      box.append(p, btn);
+      host.appendChild(box);
     }
-    for (const id of ['language', 'help', 'close']) {
-      const node = el(id);
-      if (node) node.setAttribute('aria-label', t[id]);
+
+    if (st.clearFailedError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.clearFailedNotice;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-sm btn-danger';
+      retryBtn.textContent = d.retryClear;
+      retryBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+      box.append(p, retryBtn);
+      host.appendChild(box);
     }
-    for (const node of document.querySelectorAll('[data-text]')) {
-      const key = node.dataset.text;
-      if (Object.hasOwn(t, key)) node.textContent = t[key];
+
+    if (st.storageCorruptError) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-danger';
+      const p = document.createElement('span');
+      p.textContent = d.corruptNotice;
+      if (!st.pendingRecoverConfirm) {
+        const startBtn = document.createElement('button');
+        startBtn.type = 'button';
+        startBtn.className = 'btn-sm';
+        startBtn.textContent = d.recoverDefaults;
+        startBtn.onclick = () => { storage.setPendingRecoverConfirm(true); renderAlerts(); };
+        box.append(p, startBtn);
+      } else {
+        const clearOnlyBtn = document.createElement('button');
+        clearOnlyBtn.type = 'button';
+        clearOnlyBtn.className = 'btn-sm btn-danger';
+        clearOnlyBtn.textContent = d.clearCorruptOnly;
+        clearOnlyBtn.onclick = () => { storage.clearAllAppStorage(); render(); };
+        const clearResetBtn = document.createElement('button');
+        clearResetBtn.type = 'button';
+        clearResetBtn.className = 'btn-sm btn-danger';
+        clearResetBtn.textContent = d.resetInputsToo;
+        clearResetBtn.onclick = () => {
+          armUndo(runtime, drafts);
+          if (storage.clearAllAppStorage()) {
+            runtime = createDefaultState();
+            drafts = {};
+          }
+          render();
+        };
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn-sm';
+        cancelBtn.textContent = d.cancelBtn;
+        cancelBtn.onclick = () => { storage.setPendingRecoverConfirm(false); renderAlerts(); };
+        box.append(p, clearOnlyBtn, clearResetBtn, cancelBtn);
+      }
+      host.appendChild(box);
     }
-    const moreApps = el('moreApps');
-    if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
-    const fb = el('feedback');
-    if (fb) {
-      const ver = typeof RELEASE === 'string' ? RELEASE : 'v001';
-      const params = new URLSearchParams({ app: 'se-vab-sjuklon', v: ver, lang: code });
-      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+
+    if (st.conflictPending) {
+      const box = document.createElement('div');
+      box.className = 'alert alert-warn';
+      const p = document.createElement('span');
+      p.textContent = d.conflictNotice;
+      const reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'btn-sm';
+      reloadBtn.textContent = d.reloadLatest;
+      reloadBtn.onclick = () => {
+        const loaded = storage.reloadLatestFromStorage();
+        if (loaded.ok) { runtime = loaded.runtime; drafts = {}; }
+        render();
+      };
+      const overwriteBtn = document.createElement('button');
+      overwriteBtn.type = 'button';
+      overwriteBtn.className = 'btn-sm';
+      overwriteBtn.textContent = d.overwriteSaved;
+      overwriteBtn.onclick = () => {
+        storage.clearConflict();
+        storage.writeStateV2(runtime, true, true);
+        render();
+      };
+      box.append(p, reloadBtn, overwriteBtn);
+      host.appendChild(box);
     }
   }
 
-  function syncInputsFromState() {
-    el('monthlySalary').value = formatInputSek(state.monthlySalaryOre);
-    el('hourlyWage').value = formatInputSek(state.hourlyWageOre);
-    el('weeklyHours').value = state.weeklyHours ? String(state.weeklyHours).replace('.', ',') : '';
-    el('sickHours').value = state.sickHours ? String(state.sickHours).replace('.', ',') : '0';
-    el('sickCalendarDays').value = state.sickCalendarDays ? String(state.sickCalendarDays) : '0';
-    el('relapseToggle').checked = state.relapseWithin5Days;
-    el('sickStartDate').value = state.sickStartDate;
-    el('sickEndDate').value = state.sickEndDate;
-    el('prevSickEndDate').value = state.prevSickEndDate;
-    el('vabHours').value = state.vabHours ? String(state.vabHours).replace('.', ',') : '0';
-    el('useCustomSgi').checked = state.useCustomSgi;
-    el('customAnnualSgi').value = formatInputSek(state.customAnnualSgiOre);
-    el('applyTaxEstimate').checked = state.applyTaxEstimate;
-    el('taxRatePct').value = String(state.taxRatePct);
-  }
+  function render() {
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    if (mBox) mBox.hidden = true;
+    if (mArea) mArea.value = '';
 
-  function updateToggleUI() {
-    el('year2025').classList.toggle('is-selected', state.year === 2025);
-    el('year2026').classList.toggle('is-selected', state.year === 2026);
-    el('payMonthly').classList.toggle('is-selected', state.payMode === 'monthly');
-    el('payHourly').classList.toggle('is-selected', state.payMode === 'hourly');
-    el('monthlyField').hidden = state.payMode !== 'monthly';
-    el('hourlyField').hidden = state.payMode !== 'hourly';
-    el('customSgiField').hidden = !state.useCustomSgi;
-    el('taxRateField').hidden = !state.applyTaxEstimate;
-    el('undoBtn').hidden = !undoSnapshot;
+    syncInputsToDom();
+    renderAlerts();
 
-    const sickPresets = [
-      ['sickPreset0', 0], ['sickPreset4', 4], ['sickPreset8', 8], ['sickPreset16', 16], ['sickPreset40', 40]
+    const d = getDict();
+    const res = calc.evaluateRuntimeWithDrafts(runtime, drafts);
+    lastResult = res;
+
+    const statusEl = document.getElementById('statusBanner');
+    const actionBtns = ['copyBtn', 'csvBtn', 'printBtn'].map(id => document.getElementById(id));
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const OUTPUT_IDS = [
+      'msSickPayVal', 'msVabTotalVal', 'msNetLossVal',
+      'kpiNetSickVal', 'kpiKarensVal', 'kpiVabTotalVal', 'kpiNetLossVal',
+      'rowPbbVal', 'rowAnnualSalaryVal', 'rowWeeklySickVal',
+      'rowSickDedVal', 'rowGrossSickVal', 'rowKarensVal', 'rowNetSickVal',
+      'rowVabCapVal', 'rowVabDailyStatVal', 'rowVabDaily80Val',
+      'rowVabDedVal', 'rowVabTotalVal', 'rowFkDay15Val',
+      'rowEstGrossVal', 'rowEstTaxVal', 'rowEstNetVal'
     ];
-    for (const [id, val] of sickPresets) {
-      el(id).classList.toggle('is-selected', Math.abs(state.sickHours - val) < 0.01);
+
+    if (!res.ok) {
+      if (res.errorField) {
+        const badEl = document.getElementById(res.errorField);
+        if (badEl) badEl.setAttribute('aria-invalid', 'true');
+      }
+      if (statusEl) {
+        statusEl.className = 'status-banner status-danger';
+        statusEl.textContent = d.errInvalidInput + (res.errorField ? ' (' + res.errorField + ')' : '');
+      }
+      OUTPUT_IDS.forEach(id => setText(id, '—'));
+      actionBtns.forEach(b => { if (b) b.disabled = true; });
+      return;
     }
-    const vabPresets = [
-      ['vabPreset0', 0], ['vabPreset4', 4], ['vabPreset8', 8], ['vabPreset16', 16]
-    ];
-    for (const [id, val] of vabPresets) {
-      el(id).classList.toggle('is-selected', Math.abs(state.vabHours - val) < 0.01);
+    actionBtns.forEach(b => { if (b) b.disabled = false; });
+
+    setText('msSickPayVal', formatSekOre(res.netEmployerSickPaySek));
+    setText('msVabTotalVal', formatSekOre(res.vabTotalBenefitSek));
+    setText('msNetLossVal', formatSekOre(res.totalNetPayLossSek));
+
+    setText('kpiNetSickVal', formatSekOre(res.netEmployerSickPaySek));
+    setText('kpiKarensVal', formatSekOre(res.appliedKarensavdragSek));
+    setText('kpiVabTotalVal', formatSekOre(res.vabTotalBenefitSek));
+    setText('kpiNetLossVal', formatSekOre(res.totalNetPayLossSek));
+
+    const perDay = d.valPerDay || '/day';
+    setText('rowPbbVal', formatSekOre(res.pbb2026Sek));
+    setText('rowAnnualSalaryVal', formatSekOre(res.annualSalarySek));
+    setText('rowWeeklySickVal', formatSekOre(res.weeklySickPaySek));
+    setText('rowSickDedVal', formatSekOre(res.sickSalaryDeductionSek));
+    setText('rowGrossSickVal', formatSekOre(res.grossEmployerSickPaySek));
+    setText('rowKarensVal', formatSekOre(res.appliedKarensavdragSek));
+    setText('rowNetSickVal', formatSekOre(res.netEmployerSickPaySek));
+    setText('rowVabCapVal', formatSekOre(res.vabCappedAnnualSek));
+    setText('rowVabDailyStatVal', formatSekOre(res.vabDailyStatutorySek) + perDay);
+    setText('rowVabDaily80Val', formatSekOre(res.vabDailyApprox80Sek) + perDay);
+    setText('rowVabDedVal', formatSekOre(res.vabSalaryDeductionSek));
+    setText('rowVabTotalVal', formatSekOre(res.vabTotalBenefitSek));
+    setText('rowFkDay15Val', formatSekOre(res.fkSjukpenningDailySek) + perDay);
+    setText('rowEstGrossVal', formatSekOre(res.estimatedMonthlyGrossWithFkSek));
+    setText('rowEstTaxVal', formatSekOre(res.estTaxSek));
+    setText('rowEstNetVal', formatSekOre(res.estNetAfterTaxSek));
+
+    let bannerCls = 'status-ok';
+    let bannerMsg = d.stNormal;
+    if (Number(runtime.sickWorkdays) === 0 && Number(runtime.vabDays) === 0) {
+      bannerCls = 'status-info';
+      bannerMsg = d.stNoAbsence;
+    } else if (res.needsMedicalCert) {
+      bannerCls = 'status-warn';
+      bannerMsg = d.stMedCert;
+    } else if (res.isRelapseWaived) {
+      bannerCls = 'status-ok';
+      bannerMsg = d.stRelapse;
+    } else if (res.vabIsCapped) {
+      bannerCls = 'status-warn';
+      bannerMsg = d.stVabCapped;
     }
-  }
-
-  function addRow(tbody, label, basis, amountText, rowClass = '') {
-    const tr = document.createElement('tr');
-    if (rowClass) tr.className = rowClass;
-    const td1 = document.createElement('td');
-    td1.textContent = label;
-    const td2 = document.createElement('td');
-    td2.textContent = basis;
-    const td3 = document.createElement('td');
-    td3.className = 'num';
-    td3.dir = 'ltr';
-    td3.textContent = amountText;
-    tr.append(td1, td2, td3);
-    tbody.append(tr);
-  }
-
-  function renderResults() {
-    const lang = currentLang();
-    const t = messages[lang];
-    const res = calculateSjuklonAndVab(state);
-
-    // Cross-year review alert banner (R130)
-    el('lawExpiryBanner').hidden = !isLawReviewDue();
-
-    updateToggleUI();
-
-    el('derivedHourlyText').textContent = formatSek(res.effectiveHourlyWageOre, lang, 2) + '/h';
-    el('summaryYearBadge').textContent = `${res.year} · PBB ${formatSek(res.params.pbbOre, lang, 0)}`;
-
-    // Mobile live strip
-    el('liveSjuklonVal').textContent = formatSek(res.netSickPayOre, lang, 0);
-    el('liveVabVal').textContent = formatSek(res.vabGrossBenefitOre, lang, 0);
-    const impactSign = res.totalNetPayLossOre > 0 ? '−' : '';
-    el('liveImpactVal').textContent = impactSign + formatSek(Math.abs(res.totalNetPayLossOre), lang, 0);
-
-    // VAB cap gauge
-    const capStatus = el('vabCapStatus');
-    capStatus.textContent = res.vabIsCapped ? t.vabAboveCap : t.vabBelowCap;
-    capStatus.className = 'cap-badge ' + (res.vabIsCapped ? 'is-over' : 'is-ok');
-    const bar = el('vabCapBar');
-    bar.style.width = Math.min(100, res.vabCapUsagePct) + '%';
-    bar.classList.toggle('is-over', res.vabIsCapped);
-    el('vabSgiMeta').textContent = formatSek(res.annualSgiOre, lang, 0);
-    el('vabCapLimitMeta').textContent = formatSek(res.vabCapOre, lang, 0);
-
-    // KPI Cards
-    el('kpiNetSjuklonVal').textContent = formatSek(res.netSickPayOre, lang, 0);
-    el('kpiKarensVal').textContent = res.appliedKarensavdragOre > 0
-      ? '−' + formatSek(res.appliedKarensavdragOre, lang, 0)
-      : formatSek(0, lang, 0);
-    el('kpiKarensSub').textContent = res.isRelapse && res.sickHours > 0
-      ? t.kpiKarensWaived
-      : (res.karensCappedByRule ? t.kpiKarensCapped : t.kpiKarensSub);
-    el('kpiVabVal').textContent = formatSek(res.vabGrossBenefitOre, lang, 0);
-    el('kpiVabSub').textContent = fmtTpl(t.kpiVabSub, { cap: formatSek(res.vabCapOre, lang, 0) });
-    el('kpiImpactVal').textContent = (res.totalNetPayLossOre > 0 ? '−' : '') + formatSek(Math.abs(res.totalNetPayLossOre), lang, 0);
-
-    // Milestones
-    const mList = el('milestoneList');
-    mList.replaceChildren();
-    const addMilestone = (text, isInfo = false) => {
-      const li = document.createElement('li');
-      li.className = 'milestone-item' + (isInfo ? ' is-info' : '');
-      li.textContent = text;
-      mList.append(li);
-    };
-    if (res.isRelapse && res.sickHours > 0) addMilestone(t.milestoneRelapse, true);
-    if (res.karensCappedByRule) addMilestone(t.milestoneSpärr, true);
-    if (res.needsMedicalCert) addMilestone(t.milestoneMedCert, false);
-    if (res.exceedsEmployerWindow) {
-      addMilestone(fmtTpl(t.milestoneFkDay15, {
-        days: res.fkSickDays,
-        daily: formatSek(res.fkDailySjukpenningOre, lang, 0)
-      }), false);
-    }
-    if (res.vabIsCapped && res.vabHours > 0) {
-      addMilestone(fmtTpl(t.milestoneVabCapped, {
-        sgi: formatSek(res.annualSgiOre, lang, 0),
-        cap: formatSek(res.vabCapOre, lang, 0),
-        pct: String(res.vabEffectivePct).replace('.', lang === 'sv' ? ',' : '.')
-      }), false);
-    }
-
-    // Breakdown Table (exact integer-öre values)
-    const tbody = el('breakdownBody');
-    tbody.replaceChildren();
-    addRow(tbody, t.rowHourlyRate, t.basisHourly, formatSek(res.effectiveHourlyWageOre, lang, 2));
-    addRow(tbody, t.rowWeeklySickPay, t.basisWeekly80, formatSek(res.weeklySickPayOre, lang, 0));
-    addRow(
-      tbody,
-      t.rowSickDeduction,
-      fmtTpl(t.basisHours, { h: res.employerSickHours }),
-      res.sickSalaryDeductionOre > 0 ? '−' + formatSek(res.sickSalaryDeductionOre, lang, 2) : formatSek(0, lang, 2),
-      res.sickSalaryDeductionOre > 0 ? 'is-deduct' : ''
-    );
-    addRow(tbody, t.rowGrossSickPay, t.basis80Pct, formatSek(res.grossSickPayOre, lang, 2));
-    const karensBasis = res.isRelapse && res.sickHours > 0
-      ? t.basisRelapse0
-      : (res.karensCappedByRule ? t.basisSpärr : t.basis20Weekly);
-    addRow(
-      tbody,
-      t.rowKarens,
-      karensBasis,
-      res.appliedKarensavdragOre > 0 ? '−' + formatSek(res.appliedKarensavdragOre, lang, 2) : formatSek(0, lang, 2),
-      res.appliedKarensavdragOre > 0 ? 'is-deduct' : ''
-    );
-    addRow(tbody, t.rowNetSickPay, t.kpiSickSub, formatSek(res.netSickPayOre, lang, 2), 'is-benefit');
-
-    if (res.exceedsEmployerWindow) {
-      addRow(
-        tbody,
-        t.rowFkSjukpenning,
-        fmtTpl(t.basisFkDays, { d: res.fkSickDays, daily: formatSek(res.fkDailySjukpenningOre, lang, 0) }),
-        formatSek(res.fkEstimatedSjukpenningOre, lang, 0),
-        'is-benefit'
-      );
-    }
-
-    addRow(
-      tbody,
-      t.rowVabDeduction,
-      fmtTpl(t.basisVabDeduct, { h: res.vabHours }),
-      res.vabSalaryDeductionOre > 0 ? '−' + formatSek(res.vabSalaryDeductionOre, lang, 2) : formatSek(0, lang, 2),
-      res.vabSalaryDeductionOre > 0 ? 'is-deduct' : ''
-    );
-    addRow(
-      tbody,
-      t.rowVabBenefit,
-      fmtTpl(t.basisVabHours, { h: res.vabHours }),
-      formatSek(res.vabGrossBenefitOre, lang, 2),
-      'is-benefit'
-    );
-    addRow(tbody, t.rowEmployerGross, t.basisMonthly, formatSek(Math.max(0, res.estimatedMonthlyEmployerGrossOre), lang, 0));
-    addRow(tbody, t.rowTotalWithFk, t.basisEmployerPlusFk, formatSek(Math.max(0, res.estimatedTotalGrossWithFkOre), lang, 0), 'is-total');
-
-    if (res.applyTaxEstimate) {
-      addRow(
-        tbody,
-        t.rowEstTax,
-        fmtTpl(t.basisTaxRate, { pct: res.taxRatePct }),
-        '−' + formatSek(res.estTaxOre, lang, 0),
-        'is-deduct'
-      );
-      addRow(tbody, t.rowEstNet, t.rowTotalWithFk, formatSek(res.estNetAfterTaxOre, lang, 0), 'is-total');
+    if (statusEl) {
+      statusEl.className = 'status-banner ' + bannerCls;
+      statusEl.textContent = bannerMsg;
     }
   }
 
-  function setTab(tabId) {
-    activeTab = tabId;
-    const map = {
-      tabSjuklon: 'panelInputs',
-      tabVab: 'panelVab',
-      tabSummary: 'panelSummary'
-    };
-    for (const [tid, pid] of Object.entries(map)) {
-      el(tid).setAttribute('aria-selected', String(tid === tabId));
-      el(pid).classList.toggle('is-active', tid === tabId);
+  function showToast(text) {
+    const el = document.getElementById('toastStatus');
+    if (!el) return;
+    el.textContent = text;
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.textContent = ''; }, 3000);
+  }
+
+  function onFieldInput(id, raw) {
+    const trimmed = String(raw).trim();
+    const candidate = { ...runtime, ...drafts, [id]: trimmed };
+    const check = calc.compute(candidate);
+    if (check.ok) {
+      drafts = {};
+      runtime = candidate;
+      storage.setDirty(true);
+      if (storage.getState().storageOptIn) {
+        storage.writeStateV2(runtime, false);
+      }
+    } else {
+      drafts = { ...drafts, [id]: raw };
     }
-    const strip = el('mobileLiveStrip');
-    if (strip) strip.hidden = tabId === 'tabSummary';
-    const util = el('utilityActions');
-    if (util) util.classList.toggle('is-summary-hidden', tabId === 'tabSummary');
+    render();
   }
 
-  function csvEscape(val) {
-    const str = String(val ?? '');
-    // Neutralize CSV formula injection (R190)
-    const safe = /^[=+\-@\t\r]/.test(str) ? "'" + str : str;
-    return '"' + safe.replaceAll('"', '""') + '"';
-  }
-
-  function buildCsvContent() {
-    const lang = currentLang();
-    const t = messages[lang];
-    const res = calculateSjuklonAndVab(state);
-    const karensBasis = res.isRelapse && res.sickHours > 0
-      ? t.basisRelapse0
-      : (res.karensCappedByRule ? t.basisSpärr : t.basis20Weekly);
-    const rows = [
-      [t.colItem, t.colBasis, t.colAmount],
-      [t.yearLabel, String(res.year), formatSek(res.params.pbbOre, lang, 0)],
-      [t.rowHourlyRate, t.basisHourly, (res.effectiveHourlyWageOre / 100).toFixed(2)],
-      [t.rowSickDeduction, fmtTpl(t.basisHours, { h: res.employerSickHours }), (-res.sickSalaryDeductionOre / 100).toFixed(2)],
-      [t.rowGrossSickPay, t.basis80Pct, (res.grossSickPayOre / 100).toFixed(2)],
-      [t.rowKarens, karensBasis, (-res.appliedKarensavdragOre / 100).toFixed(2)],
-      [t.rowNetSickPay, t.kpiSickSub, (res.netSickPayOre / 100).toFixed(2)],
-      ...(res.exceedsEmployerWindow
-        ? [[t.rowFkSjukpenning, fmtTpl(t.basisFkDays, { d: res.fkSickDays, daily: formatSek(res.fkDailySjukpenningOre, lang, 0) }), (res.fkEstimatedSjukpenningOre / 100).toFixed(2)]]
-        : []),
-      [t.rowVabDeduction, fmtTpl(t.basisVabDeduct, { h: res.vabHours }), (-res.vabSalaryDeductionOre / 100).toFixed(2)],
-      [t.rowVabBenefit, fmtTpl(t.basisVabHours, { h: res.vabHours }), (res.vabGrossBenefitOre / 100).toFixed(2)],
-      [t.rowTotalWithFk, t.basisEmployerPlusFk, (Math.max(0, res.estimatedTotalGrossWithFkOre) / 100).toFixed(2)],
-      ...(res.applyTaxEstimate
-        ? [
-            [t.rowEstTax, fmtTpl(t.basisTaxRate, { pct: res.taxRatePct }), (-res.estTaxOre / 100).toFixed(2)],
-            [t.rowEstNet, t.rowTotalWithFk, (res.estNetAfterTaxOre / 100).toFixed(2)]
-          ]
-        : [])
-    ];
-    return '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
-  }
-
-  function buildTextSummary() {
-    const lang = currentLang();
-    const t = messages[lang];
-    const res = calculateSjuklonAndVab(state);
+  function buildSummaryText() {
+    if (!lastResult || !lastResult.ok) return '';
+    const r = lastResult;
+    const d = getDict();
     return [
-      `${t.appTitle} (${res.year})`,
-      `${t.kpiNetSjuklon}: ${formatSek(res.netSickPayOre, lang, 0)} (${t.kpiKarens}: ${formatSek(res.appliedKarensavdragOre, lang, 0)})`,
-      `${t.kpiVabBenefit}: ${formatSek(res.vabGrossBenefitOre, lang, 0)} (${res.vabHours}h)`,
-      `${t.kpiNetImpact}: ${res.totalNetPayLossOre > 0 ? '-' : ''}${formatSek(Math.abs(res.totalNetPayLossOre), lang, 0)}`
+      d.title,
+      `${d.kpiNetSick}: ${formatSekOre(r.netEmployerSickPaySek)} | ${d.kpiKarens}: ${formatSekOre(r.appliedKarensavdragSek)}`,
+      `${d.kpiVabTotal}: ${formatSekOre(r.vabTotalBenefitSek)} | ${d.kpiNetLoss}: ${formatSekOre(r.totalNetPayLossSek)}`,
+      `${d.rowVabDailyStat}: ${formatSekOre(r.vabDailyStatutorySek)} | ${d.rowVabDaily80}: ${formatSekOre(r.vabDailyApprox80Sek)}`
     ].join('\n');
   }
 
-  async function copyText(text, okMsg, failMsg) {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast(okMsg);
-        return true;
-      } catch {}
-    }
-    try {
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.setAttribute('readonly', '');
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.append(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      showToast(ok ? okMsg : failMsg);
-      return ok;
-    } catch {
-      showToast(failMsg);
-      return false;
-    }
-  }
-
-  function commitAndRender() {
-    saveState(state);
-    renderResults();
-  }
-
-  function bindEvents() {
-    for (const tid of ['tabSjuklon', 'tabVab', 'tabSummary']) {
-      el(tid).onclick = () => setTab(tid);
-    }
-
-    el('year2025').onclick = () => { state.year = 2025; commitAndRender(); };
-    el('year2026').onclick = () => { state.year = 2026; commitAndRender(); };
-    el('payMonthly').onclick = () => { state.payMode = 'monthly'; commitAndRender(); };
-    el('payHourly').onclick = () => { state.payMode = 'hourly'; commitAndRender(); };
-
-    el('monthlySalary').oninput = e => {
-      state.monthlySalaryOre = parseSekOre(e.target.value);
-      commitAndRender();
-    };
-    el('hourlyWage').oninput = e => {
-      state.hourlyWageOre = parseSekOre(e.target.value);
-      commitAndRender();
-    };
-    el('weeklyHours').oninput = e => {
-      state.weeklyHours = parseDecimal(e.target.value, 1, 80);
-      commitAndRender();
-    };
-    el('sickHours').oninput = e => {
-      state.sickHours = parseDecimal(e.target.value, 0, 500);
-      if (state.sickHours > 0 && state.sickCalendarDays === 0) {
-        state.sickCalendarDays = Math.max(1, Math.ceil(state.sickHours / 8));
-        el('sickCalendarDays').value = String(state.sickCalendarDays);
-      }
-      commitAndRender();
-    };
-    el('sickCalendarDays').oninput = e => {
-      state.sickCalendarDays = Math.round(parseDecimal(e.target.value, 0, 365));
-      commitAndRender();
-    };
-    el('relapseToggle').onchange = e => {
-      state.relapseWithin5Days = e.target.checked;
-      commitAndRender();
-    };
-    el('sickStartDate').onchange = e => {
-      state.sickStartDate = e.target.value;
-      const span = diffCalendarDaysUTC(state.sickStartDate, state.sickEndDate);
-      if (span !== null && span >= 0) {
-        state.sickCalendarDays = span + 1;
-        el('sickCalendarDays').value = String(state.sickCalendarDays);
-      }
-      commitAndRender();
-    };
-    el('sickEndDate').onchange = e => {
-      state.sickEndDate = e.target.value;
-      const span = diffCalendarDaysUTC(state.sickStartDate, state.sickEndDate);
-      if (span !== null && span >= 0) {
-        state.sickCalendarDays = span + 1;
-        el('sickCalendarDays').value = String(state.sickCalendarDays);
-      }
-      commitAndRender();
-    };
-    el('prevSickEndDate').onchange = e => {
-      state.prevSickEndDate = e.target.value;
-      commitAndRender();
-    };
-
-    const sickPresetMap = [
-      ['sickPreset0', 0, 0],
-      ['sickPreset4', 4, 1],
-      ['sickPreset8', 8, 1],
-      ['sickPreset16', 16, 2],
-      ['sickPreset40', 40, 5]
+  function exportCsv() {
+    if (!lastResult || !lastResult.ok) return;
+    const r = lastResult;
+    const d = getDict();
+    const colItem = currentLang === 'zh-TW' ? '項目' : (currentLang === 'sv' ? 'Post' : 'Metric');
+    const colVal = currentLang === 'zh-TW' ? '數值' : (currentLang === 'sv' ? 'Belopp' : 'Value');
+    const rows = [
+      [colItem, colVal],
+      ['Rule Set', calc.LAW_META.ruleSetId],
+      [d.lblSalary, runtime.monthlySalarySek],
+      [d.lblSickDays, runtime.sickWorkdays],
+      [d.lblVabDays, runtime.vabDays],
+      [d.lblRelapse, runtime.relapseWithin5Days === 'true' ? d.optRelapseYes : d.optRelapseNo],
+      [d.lblVabFormula, runtime.vabFormula === 'approx_80' ? d.optFormulaApprox80 : d.optFormulaStatutory],
+      [d.rowPbb, formatSekOre(r.pbb2026Sek)],
+      [d.rowAnnualSalary, formatSekOre(r.annualSalarySek)],
+      [d.rowWeeklySick, formatSekOre(r.weeklySickPaySek)],
+      [d.rowSickDed, formatSekOre(r.sickSalaryDeductionSek)],
+      [d.rowGrossSick, formatSekOre(r.grossEmployerSickPaySek)],
+      [d.rowKarens, formatSekOre(r.appliedKarensavdragSek)],
+      [d.rowNetSick, formatSekOre(r.netEmployerSickPaySek)],
+      [d.rowVabCap, formatSekOre(r.vabCappedAnnualSek)],
+      [d.rowVabDailyStat, formatSekOre(r.vabDailyStatutorySek)],
+      [d.rowVabDaily80, formatSekOre(r.vabDailyApprox80Sek)],
+      [d.rowVabDed, formatSekOre(r.vabSalaryDeductionSek)],
+      [d.rowVabTotal, formatSekOre(r.vabTotalBenefitSek)],
+      [d.rowFkDay15, formatSekOre(r.fkSjukpenningDailySek)],
+      [d.rowEstGross, formatSekOre(r.estimatedMonthlyGrossWithFkSek)],
+      [d.rowEstTax, formatSekOre(r.estTaxSek)],
+      [d.rowEstNet, formatSekOre(r.estNetAfterTaxSek)]
     ];
-    for (const [id, hrs, days] of sickPresetMap) {
-      el(id).onclick = () => {
-        state.sickHours = hrs;
-        state.sickCalendarDays = days;
-        state.sickStartDate = '';
-        state.sickEndDate = '';
-        syncInputsFromState();
-        commitAndRender();
-      };
-    }
+    shell.exportCsvFile('se-vab-sjuklon-2026.csv', rows);
+    showToast(d.csvDone);
+  }
 
-    el('vabHours').oninput = e => {
-      state.vabHours = parseDecimal(e.target.value, 0, 500);
-      commitAndRender();
-    };
-    for (const [id, hrs] of [['vabPreset0', 0], ['vabPreset4', 4], ['vabPreset8', 8], ['vabPreset16', 16]]) {
-      el(id).onclick = () => {
-        state.vabHours = hrs;
-        syncInputsFromState();
-        commitAndRender();
-      };
-    }
+  function boot() {
+    const relEl = document.getElementById('activeVersion');
+    if (relEl && typeof RELEASE === 'string') relEl.textContent = RELEASE;
 
-    el('useCustomSgi').onchange = e => {
-      state.useCustomSgi = e.target.checked;
-      commitAndRender();
-    };
-    el('customAnnualSgi').oninput = e => {
-      state.customAnnualSgiOre = parseSekOre(e.target.value);
-      commitAndRender();
-    };
-    el('applyTaxEstimate').onchange = e => {
-      state.applyTaxEstimate = e.target.checked;
-      commitAndRender();
-    };
-    el('taxRatePct').oninput = e => {
-      state.taxRatePct = parseDecimal(e.target.value, 0, 65);
-      commitAndRender();
-    };
+    const savedLang = storage.safeGet(STORAGE_KEYS.lang);
+    const initialLang = (savedLang.ok && (savedLang.value === 'sv' || savedLang.value === 'en' || savedLang.value === 'zh-TW'))
+      ? savedLang.value
+      : 'sv';
 
-    el('loadSampleBtn').onclick = () => {
-      undoSnapshot = { ...state };
-      state = defaultSampleState();
-      syncInputsFromState();
-      commitAndRender();
-      showToast(messages[currentLang()].sampleLoadedToast);
-    };
+    const booted = storage.bootFromStorage();
+    if (booted.restored && booted.runtime) runtime = booted.runtime;
 
-    el('resetBtn').onclick = () => {
-      undoSnapshot = { ...state };
-      state = emptyState();
-      syncInputsFromState();
-      commitAndRender();
-      showToast(messages[currentLang()].resetToast);
-    };
-
-    el('undoBtn').onclick = () => {
-      if (!undoSnapshot) return;
-      state = sanitizeState(undoSnapshot);
-      undoSnapshot = null;
-      syncInputsFromState();
-      commitAndRender();
-      showToast(messages[currentLang()].restoredToast);
-    };
-
-    el('printBtn').onclick = () => {
-      showToast(messages[currentLang()].printOpened);
-      try { window.print(); } catch {}
-    };
-
-    el('exportCsvBtn').onclick = () => {
-      try {
-        const csv = buildCsvContent();
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.setAttribute('href', url);
-        a.setAttribute('download', `se-sjuklon-vab-${state.year}.csv`);
-        document.body.append(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast(messages[currentLang()].csvExported);
-      } catch {}
-    };
-
-    el('copySummaryBtn').onclick = () => {
-      const t = messages[currentLang()];
-      copyText(buildTextSummary(), t.summaryCopied, t.copyFailed);
-    };
-
-    el('help').onclick = () => dialog.showModal();
-
-    if (language) {
-      language.onchange = () => {
-        choice = matchLanguage(language.value);
-        try {
-          if (choice) localStorage.setItem(LANG_KEY, choice);
-          else localStorage.removeItem(LANG_KEY);
-        } catch {}
-        if (location.protocol !== 'file:') {
-          const url = new URL(location.href);
-          url.searchParams.delete('lang');
-          history.replaceState(null, '', url);
-        }
-        translate();
-        renderResults();
-      };
-    }
-
-    const shareBtn = el('share');
-    if (shareBtn) {
-      shareBtn.onclick = async () => {
-        const t = messages[currentLang()];
-        const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
-        const title = document.title;
-        const summary = url ? `${title} — ${url}` : title;
-        if (typeof navigator.share === 'function') {
-          try {
-            await navigator.share(url ? { title, text: title, url } : { title, text: title });
-            return;
-          } catch (err) {
-            if (err && err.name === 'AbortError') return;
-          }
-        }
-        await copyText(summary, t.shareCopied, t.shareFailed);
-      };
-    }
-
-    window.addEventListener('languagechange', () => {
-      if (!choice) {
-        translate();
-        renderResults();
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', e => onFieldInput(id, e.target.value));
+        el.addEventListener('change', e => onFieldInput(id, e.target.value));
       }
     });
 
-    el('fatalRecoverBtn').onclick = () => {
-      try { localStorage.removeItem(STORAGE_KEY); } catch {}
-      state = defaultSampleState();
-      el('fatalBanner').hidden = true;
-      syncInputsFromState();
-      commitAndRender();
-    };
-  }
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.preset;
+        if (!PRESETS[key]) return;
+        armUndo(runtime, drafts);
+        runtime = { ...createDefaultState(), ...PRESETS[key] };
+        drafts = {};
+        if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+        render();
+      });
+    });
 
-  // Expose safe reload check for site.js manual PWA updates.
-  window.isSafeToReload = () => {
-    const active = document.activeElement;
-    return !active || active.tagName !== 'INPUT';
-  };
+    document.getElementById('resetBtn')?.addEventListener('click', () => {
+      armUndo(runtime, drafts);
+      runtime = createDefaultState();
+      drafts = {};
+      if (storage.getState().storageOptIn) storage.writeStateV2(runtime, false);
+      render();
+    });
 
-  try {
-    el('version').textContent = typeof RELEASE === 'string' ? RELEASE : 'v001';
-    if (language) {
-      language.add(new Option('', 'auto'));
-      for (const [code, text] of Object.entries(messages)) {
-        language.add(new Option(text.name, code));
+    document.getElementById('langSelect')?.addEventListener('change', e => setLang(e.target.value, true));
+
+    document.getElementById('saveToggle')?.addEventListener('change', e => {
+      if (e.target.checked) {
+        if (storage.getState().storageCorruptError) { e.target.checked = false; render(); return; }
+        storage.setPendingClearConfirm(false);
+        storage.writeStateV2(runtime, true);
+      } else {
+        e.target.checked = true;
+        storage.setPendingClearConfirm(true);
       }
-    }
-    translate();
-    syncInputsFromState();
-    bindEvents();
-    renderResults();
-  } catch (err) {
-    console.error(err);
-    const banner = el('fatalBanner');
-    if (banner) banner.hidden = false;
+      render();
+    });
+
+    document.getElementById('clearSavedBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(true);
+      render();
+    });
+    document.getElementById('confirmClearBtn')?.addEventListener('click', () => {
+      storage.clearAllAppStorage();
+      render();
+    });
+    document.getElementById('cancelClearBtn')?.addEventListener('click', () => {
+      storage.setPendingClearConfirm(false);
+      render();
+    });
+
+    const mBox = document.getElementById('manualCopyBox');
+    const mArea = document.getElementById('manualCopyArea');
+    document.getElementById('closeManualCopyBtn')?.addEventListener('click', () => {
+      if (mBox) mBox.hidden = true;
+      if (mArea) mArea.value = '';
+    });
+
+    document.getElementById('copyBtn')?.addEventListener('click', async () => {
+      const text = buildSummaryText();
+      if (!text) return;
+      const ok = await shell.copyTextWithFallback(text, mBox, mArea);
+      showToast(ok ? getDict().copied : getDict().copyFailed);
+    });
+
+    document.getElementById('csvBtn')?.addEventListener('click', exportCsv);
+
+    document.getElementById('shareBtn')?.addEventListener('click', async () => {
+      const url = shell.getCleanShareUrl('se-vab-sjuklon', location);
+      const ok = await shell.copyTextWithFallback(url, mBox, mArea);
+      showToast(ok ? getDict().shared : getDict().copyFailed);
+    });
+
+    document.getElementById('printBtn')?.addEventListener('click', () => window.print());
+
+    const dialog = document.getElementById('aboutDialog');
+    document.getElementById('aboutBtn')?.addEventListener('click', () => dialog?.showModal?.());
+    document.getElementById('closeAboutBtn')?.addEventListener('click', () => dialog?.close?.());
+
+    window.addEventListener('storage', e => {
+      if (storage.handleCrossTabStorageEvent(e)) render();
+    });
+
+    globalThis.webAppCanReload = () => {
+      const st = storage.getState();
+      return !st.dirtyUnsaved && !st.conflictPending && Object.keys(drafts).length === 0;
+    };
+    setLang(initialLang, false);
   }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();

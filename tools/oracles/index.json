@@ -1,0 +1,1303 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "se-vab-sjuklon",
+  "r230Probes": {
+    "amount": {
+      "digits": 2,
+      "decimal": ".",
+      "group": " ",
+      "allowGrouping": false,
+      "allowSpaceGrouping": false,
+      "signed": false,
+      "empty": null,
+      "zero": null,
+      "grouped": [
+        "40,000.00",
+        null
+      ],
+      "min": "100",
+      "max": "50000000",
+      "extra": [
+        [
+          "1.00",
+          100
+        ],
+        [
+          "30000",
+          3000000
+        ],
+        [
+          "37000.00",
+          3700000
+        ],
+        [
+          "52000.50",
+          5200050
+        ],
+        [
+          "0",
+          null
+        ],
+        [
+          "-1.00",
+          null
+        ],
+        [
+          "40000.123",
+          null
+        ]
+      ],
+      "basis": "SE-SEK-SALARY: Strict positive SEK monthly salary parser (1.00..500000.00, 2 decimal places / öre, ungrouped, unsigned)"
+    },
+    "fields": {
+      "monthlySalaryField": {
+        "field": "monthlySalarySek",
+        "outputId": "netEmployerSickPaySek",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "52000.00",
+          768000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "0",
+            null
+          ],
+          [
+            "-100.00",
+            null
+          ],
+          [
+            "500000.01",
+            null
+          ],
+          [
+            "40,000.00",
+            null
+          ],
+          [
+            "40000.123",
+            null
+          ]
+        ],
+        "basis": "Gross monthly salary in SEK (1.00..500000.00, ungrouped, <=2dp)"
+      },
+      "sickWorkdaysField": {
+        "field": "sickWorkdays",
+        "outputId": "netEmployerSickPaySek",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "0",
+          0
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "11",
+            null
+          ],
+          [
+            "2.5",
+            null
+          ]
+        ],
+        "basis": "Employer sick workdays within Days 1–14 (integer 0..10)"
+      },
+      "vabDaysField": {
+        "field": "vabDays",
+        "outputId": "vabTotalBenefitSek",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "5",
+          662585
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "121",
+            null
+          ],
+          [
+            "1.5",
+            null
+          ]
+        ],
+        "basis": "Full VAB days claimed from Försäkringskassan (integer 0..120)"
+      },
+      "relapseField": {
+        "field": "relapseWithin5Days",
+        "outputId": "appliedKarensavdragSek",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "true",
+          0
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "yes",
+            null
+          ],
+          [
+            "1",
+            null
+          ]
+        ],
+        "basis": "5-day relapse rule enum (false / true)"
+      },
+      "vabFormulaField": {
+        "field": "vabFormula",
+        "outputId": "vabDailySelectedSek",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "approx_80",
+          136615
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "80",
+            null
+          ],
+          [
+            "statutory",
+            null
+          ]
+        ],
+        "basis": "VAB formula mode enum (statutory_776 / approx_80)"
+      },
+      "applyTaxField": {
+        "field": "applyTaxEstimate",
+        "outputId": "estTaxSek",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "true",
+          1053419
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "yes",
+            null
+          ],
+          [
+            "1",
+            null
+          ]
+        ],
+        "basis": "Preliminary tax estimate toggle (false / true)"
+      },
+      "taxRateField": {
+        "field": "taxRatePct",
+        "outputId": "estTaxSek",
+        "evaluationDate": "2026-06-01",
+        "valid": [
+          "30",
+          0
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "66",
+            null
+          ],
+          [
+            "30.5",
+            null
+          ]
+        ],
+        "basis": "Flat preliminary tax rate percentage (integer 0..65)"
+      }
+    },
+    "boundaries": {
+      "vabCapCliff": {
+        "field": "monthlySalarySek",
+        "outputId": "vabCappedAnnualSek",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "36999.99",
+          44399988
+        ],
+        "at": [
+          "37000.00",
+          44400000
+        ],
+        "after": [
+          "37000.01",
+          44400000
+        ],
+        "basis": "2026 VAB 7.5 PBB ceiling at SEK 444,000/yr (SEK 37,000/mo): <=37,000 uncapped; >37,000 capped at 444,000"
+      },
+      "medicalCertCliff": {
+        "field": "sickWorkdays",
+        "outputId": "needsMedicalCert",
+        "evaluationDate": "2026-06-01",
+        "before": [
+          "5",
+          false
+        ],
+        "at": [
+          "6",
+          true
+        ],
+        "after": [
+          "7",
+          true
+        ],
+        "basis": "Läkarintyg medical certificate threshold at 6 workdays (calendar Day 8+ in a standard 5-day workweek)"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "O01",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "40000.00",
+        "sickWorkdays": "5",
+        "vabDays": "3",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "pbb2026Sek": 5920000,
+        "vabCap2026Sek": 44400000,
+        "sgiCap2026Sek": 59200000,
+        "annualSalarySek": 48000000,
+        "weeklySalarySek": 923077,
+        "weeklySickPaySek": 738462,
+        "fullKarensavdragSek": 147692,
+        "sickSalaryDeductionSek": 923077,
+        "grossEmployerSickPaySek": 738462,
+        "appliedKarensavdragSek": 147692,
+        "netEmployerSickPaySek": 590770,
+        "sickNetPayImpactSek": 332307,
+        "vabCappedAnnualSek": 44400000,
+        "vabIsCapped": true,
+        "vabDailyStatutorySek": 132517,
+        "vabDailyApprox80Sek": 136615,
+        "vabDailySelectedSek": 132517,
+        "vabTotalStatutorySek": 397551,
+        "vabTotalApprox80Sek": 409845,
+        "vabTotalBenefitSek": 397551,
+        "vabSalaryDeductionSek": 553846,
+        "vabNetPayImpactSek": 156295,
+        "sgiCappedAnnualSek": 48000000,
+        "fkSjukpenningDailySek": 102049,
+        "totalSalaryDeductionSek": 1476923,
+        "totalBenefitsGrossSek": 988321,
+        "totalNetPayLossSek": 488602,
+        "estimatedMonthlyGrossWithFkSek": 3511398,
+        "estTaxSek": 0,
+        "estNetAfterTaxSek": 3511398
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Default: SEK 40,000/mo, 5 sick days, 3 VAB days, statutory 77.6% — 40k*12=480k; wk=9230.77; 80%=7384.62; karens=1476.92; netSick=5907.70; VAB capped 444k -> 1325.17*3=3975.51"
+      ]
+    },
+    {
+      "id": "O02",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "37000.00",
+        "sickWorkdays": "0",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "pbb2026Sek": 5920000,
+        "vabCap2026Sek": 44400000,
+        "sgiCap2026Sek": 59200000,
+        "annualSalarySek": 44400000,
+        "vabCappedAnnualSek": 44400000,
+        "vabIsCapped": false
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 1: 2026 PBB SEK 59,200, 7.5 PBB VAB cap 444,000, 10 PBB SGI cap 592,000 — 2026 PBB=59,200; 7.5*59,200=444,000; 10*59,200=592,000"
+      ]
+    },
+    {
+      "id": "O03",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "30000.00",
+        "sickWorkdays": "0",
+        "vabDays": "1",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 36000000,
+        "vabCappedAnnualSek": 36000000,
+        "vabIsCapped": false,
+        "vabDailyStatutorySek": 107446,
+        "vabDailyApprox80Sek": 110769,
+        "vabDailySelectedSek": 107446,
+        "vabTotalStatutorySek": 107446,
+        "vabTotalApprox80Sek": 110769
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 2: VAB below cap SEK 30,000/mo (360k/yr) -> statutory 1,074.46 & approx 80% 1,107.69 — 360k*0.97*0.80/260=1074.46; 360k*0.80/260=1107.69"
+      ]
+    },
+    {
+      "id": "O04",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "50000.00",
+        "sickWorkdays": "0",
+        "vabDays": "1",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 60000000,
+        "vabCappedAnnualSek": 44400000,
+        "vabIsCapped": true,
+        "vabDailyStatutorySek": 132517,
+        "vabDailyApprox80Sek": 136615,
+        "sgiCappedAnnualSek": 59200000,
+        "fkSjukpenningDailySek": 125861
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 3: VAB above 2026 cap SEK 50,000/mo (600k->444k) -> statutory 1,325.17 & approx 80% 1,366.15 — 444k*0.97*0.80/260=1325.17; 444k*0.80/260=1366.15; SGI capped 592k -> 1258.61/day"
+      ]
+    },
+    {
+      "id": "O05",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "5",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 62400000,
+        "weeklySalarySek": 1200000,
+        "weeklySickPaySek": 960000,
+        "fullKarensavdragSek": 192000,
+        "appliedKarensavdragSek": 192000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 4: Employer Sjuklön karensavdrag on SEK 52,000/mo -> wk 12k, 80%=9,600, 20% karens=1,920 — 52k*12/52=12k/wk; 80%=9,600; 20% karens=1,920.00"
+      ]
+    },
+    {
+      "id": "O06",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "5",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "sickSalaryDeductionSek": 1200000,
+        "grossEmployerSickPaySek": 960000,
+        "appliedKarensavdragSek": 192000,
+        "netEmployerSickPaySek": 768000,
+        "sickNetPayImpactSek": 432000,
+        "needsMedicalCert": false
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "LAW-SPEC Case 5: 1-week (5-day) sick leave on SEK 52,000/mo -> 9,600 - 1,920 = 7,680.00 net — 9600 - 1920 = 7680.00; impact = 12000 - 7680 = 4320.00"
+      ]
+    },
+    {
+      "id": "O07",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "30000.00",
+        "sickWorkdays": "0",
+        "vabDays": "3",
+        "relapseWithin5Days": "false",
+        "vabFormula": "approx_80",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "vabDailySelectedSek": 110769,
+        "vabTotalBenefitSek": 332307,
+        "vabSalaryDeductionSek": 415385,
+        "vabNetPayImpactSek": 83078
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "VAB approx_80 mode on SEK 30,000/mo (3 VAB days) — 1107.69*3=3323.07; ded=360000*3/260=4153.85; impact=830.78"
+      ]
+    },
+    {
+      "id": "O08",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "50000.00",
+        "sickWorkdays": "0",
+        "vabDays": "4",
+        "relapseWithin5Days": "false",
+        "vabFormula": "approx_80",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "vabIsCapped": true,
+        "vabDailySelectedSek": 136615,
+        "vabTotalBenefitSek": 546460,
+        "vabSalaryDeductionSek": 923077,
+        "vabNetPayImpactSek": 376617
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "VAB approx_80 mode on SEK 50,000/mo (4 VAB days, capped) — 1366.15*4=5464.60; ded=600000*4/260=9230.77; impact=3766.17"
+      ]
+    },
+    {
+      "id": "O09",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "36999.99",
+        "sickWorkdays": "0",
+        "vabDays": "1",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 44399988,
+        "vabCappedAnnualSek": 44399988,
+        "vabIsCapped": false,
+        "vabDailyStatutorySek": 132517,
+        "vabDailyApprox80Sek": 136615
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "CLIFF: VAB cap just below 7.5 PBB at SEK 36,999.99/mo — 36999.99*12=443999.88 <= 444000 -> uncapped"
+      ]
+    },
+    {
+      "id": "O10",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "37000.00",
+        "sickWorkdays": "0",
+        "vabDays": "2",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 44400000,
+        "vabCappedAnnualSek": 44400000,
+        "vabIsCapped": false,
+        "vabDailyStatutorySek": 132517,
+        "vabTotalBenefitSek": 265034
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "CLIFF: VAB cap exact 7.5 PBB at SEK 37,000.00/mo — 37000*12=444000 exact boundary -> not capped"
+      ]
+    },
+    {
+      "id": "O11",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "37000.01",
+        "sickWorkdays": "0",
+        "vabDays": "2",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 44400012,
+        "vabCappedAnnualSek": 44400000,
+        "vabIsCapped": true,
+        "vabDailyStatutorySek": 132517,
+        "vabTotalBenefitSek": 265034
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "CLIFF: VAB cap just above 7.5 PBB at SEK 37,000.01/mo — 37000.01*12=444000.12 > 444000 -> capped at 444000"
+      ]
+    },
+    {
+      "id": "O12",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "49333.33",
+        "sickWorkdays": "0",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 59199996,
+        "sgiCappedAnnualSek": 59199996,
+        "fkSjukpenningDailySek": 125861
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "CLIFF: SGI 10 PBB just below SEK 49,333.33/mo (591,999.96/yr) — 591999.96 <= 592000 -> uncapped SGI"
+      ]
+    },
+    {
+      "id": "O13",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "49333.34",
+        "sickWorkdays": "0",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 59200008,
+        "sgiCappedAnnualSek": 59200000,
+        "fkSjukpenningDailySek": 125861
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "CLIFF: SGI 10 PBB just above SEK 49,333.34/mo (592,000.08/yr) — 592000.08 > 592000 -> capped at 592000 SGI"
+      ]
+    },
+    {
+      "id": "O14",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "40000.00",
+        "sickWorkdays": "0",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "sickSalaryDeductionSek": 0,
+        "grossEmployerSickPaySek": 0,
+        "appliedKarensavdragSek": 0,
+        "netEmployerSickPaySek": 0,
+        "vabTotalBenefitSek": 0,
+        "totalNetPayLossSek": 0,
+        "estimatedMonthlyGrossWithFkSek": 4000000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Zero absence: 0 sick days, 0 VAB days on SEK 40,000/mo — 0 absence -> 0 deduction, 0 benefit, full salary 40,000.00"
+      ]
+    },
+    {
+      "id": "O15",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "1",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "sickSalaryDeductionSek": 240000,
+        "grossEmployerSickPaySek": 192000,
+        "appliedKarensavdragSek": 192000,
+        "karensCappedBySparr": false,
+        "netEmployerSickPaySek": 0,
+        "sickNetPayImpactSek": 240000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "1 sick workday on SEK 52,000/mo: Karensavdrag equals full Day 1 sick pay (net 0) — 1/5 wk=2400; 80%=1920; karens=1920 -> net=0, loss=2400"
+      ]
+    },
+    {
+      "id": "O16",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "2",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "sickSalaryDeductionSek": 480000,
+        "grossEmployerSickPaySek": 384000,
+        "appliedKarensavdragSek": 192000,
+        "netEmployerSickPaySek": 192000,
+        "sickNetPayImpactSek": 288000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "2 sick workdays on SEK 52,000/mo — 2/5 wk=4800; 80%=3840; -1920 karens=1920 net"
+      ]
+    },
+    {
+      "id": "O17",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "3",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "sickSalaryDeductionSek": 720000,
+        "grossEmployerSickPaySek": 576000,
+        "appliedKarensavdragSek": 192000,
+        "netEmployerSickPaySek": 384000,
+        "sickNetPayImpactSek": 336000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "3 sick workdays on SEK 52,000/mo — 3/5 wk=7200; 80%=5760; -1920 karens=3840 net"
+      ]
+    },
+    {
+      "id": "O18",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "40000.00",
+        "sickWorkdays": "5",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "needsMedicalCert": false,
+        "netEmployerSickPaySek": 590770
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "CLIFF: 5 sick workdays -> needsMedicalCert=false — 5 workdays = calendar week 1 -> no Läkarintyg required"
+      ]
+    },
+    {
+      "id": "O19",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "6",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "needsMedicalCert": true,
+        "sickSalaryDeductionSek": 1440000,
+        "grossEmployerSickPaySek": 1152000,
+        "appliedKarensavdragSek": 192000,
+        "netEmployerSickPaySek": 960000,
+        "sickNetPayImpactSek": 480000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "CLIFF: 6 sick workdays (Day 8+) -> needsMedicalCert=true — 6 workdays (Day 8+): Läkarintyg required; 11520-1920=9600 net"
+      ]
+    },
+    {
+      "id": "O20",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "10",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "needsMedicalCert": true,
+        "sickSalaryDeductionSek": 2400000,
+        "grossEmployerSickPaySek": 1920000,
+        "appliedKarensavdragSek": 192000,
+        "netEmployerSickPaySek": 1728000,
+        "sickNetPayImpactSek": 672000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Full 10 sick workdays (Days 1–14 max employer window) on SEK 52,000/mo — 10 workdays (2 wks): ded=24000; 80%=19200; -1920=17280 net"
+      ]
+    },
+    {
+      "id": "O21",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "5",
+        "vabDays": "0",
+        "relapseWithin5Days": "true",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "isRelapseWaived": true,
+        "appliedKarensavdragSek": 0,
+        "netEmployerSickPaySek": 960000,
+        "sickNetPayImpactSek": 240000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Relapse within 5 days (5 sick days, SEK 52,000/mo): Karensavdrag waived -> 9,600.00 net — Återinsjuknanderegeln: karens=0, full 80% sjuklön 9,600.00"
+      ]
+    },
+    {
+      "id": "O22",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "1",
+        "vabDays": "0",
+        "relapseWithin5Days": "true",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "isRelapseWaived": true,
+        "appliedKarensavdragSek": 0,
+        "netEmployerSickPaySek": 192000,
+        "sickNetPayImpactSek": 48000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Relapse within 5 days on 1 sick day (SEK 52,000/mo): full 1,920.00 paid — 1-day relapse: karens=0 -> net=1920.00, impact=480.00"
+      ]
+    },
+    {
+      "id": "O23",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "0",
+        "vabDays": "0",
+        "relapseWithin5Days": "true",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "isRelapseWaived": false,
+        "appliedKarensavdragSek": 0,
+        "netEmployerSickPaySek": 0
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Relapse flag true but 0 sick days: isRelapseWaived=false, karens=0 — 0 sick days -> nothing waived"
+      ]
+    },
+    {
+      "id": "O24",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "10",
+        "vabDays": "0",
+        "relapseWithin5Days": "true",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "isRelapseWaived": true,
+        "needsMedicalCert": true,
+        "appliedKarensavdragSek": 0,
+        "netEmployerSickPaySek": 1920000,
+        "sickNetPayImpactSek": 480000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Relapse within 5 days on 10 sick days (SEK 52,000/mo): full 19,200.00 paid — 10-day relapse: karens=0 -> net=19200.00"
+      ]
+    },
+    {
+      "id": "O25",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "5",
+        "vabDays": "5",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "netEmployerSickPaySek": 768000,
+        "vabTotalBenefitSek": 662585,
+        "vabSalaryDeductionSek": 1200000,
+        "vabNetPayImpactSek": 537415,
+        "totalSalaryDeductionSek": 2400000,
+        "totalBenefitsGrossSek": 1430585,
+        "totalNetPayLossSek": 969415,
+        "estimatedMonthlyGrossWithFkSek": 4230585
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Combined Sick + VAB on SEK 52,000/mo (5 sick days + 5 VAB days, statutory) — 5d sick (net 7680) + 5d VAB (1325.17*5=6625.85); total loss 9694.15 -> gross 42305.85"
+      ]
+    },
+    {
+      "id": "O26",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "40000.00",
+        "sickWorkdays": "5",
+        "vabDays": "3",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "true",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "estimatedMonthlyGrossWithFkSek": 3511398,
+        "estTaxSek": 1053419,
+        "estNetAfterTaxSek": 2457979
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Tax estimate enabled at 30% on default scenario — 35113.98 * 30% = 10534.194 -> 10534.19; net = 24579.79"
+      ]
+    },
+    {
+      "id": "O27",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "40000.00",
+        "sickWorkdays": "5",
+        "vabDays": "3",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "true",
+        "taxRatePct": "0"
+      },
+      "expected": {
+        "estimatedMonthlyGrossWithFkSek": 3511398,
+        "estTaxSek": 0,
+        "estNetAfterTaxSek": 3511398
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Tax estimate enabled at 0% on default scenario — 0% tax -> estTax=0"
+      ]
+    },
+    {
+      "id": "O28",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "65000.00",
+        "sickWorkdays": "5",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "true",
+        "taxRatePct": "52"
+      },
+      "expected": {
+        "weeklySalarySek": 1500000,
+        "weeklySickPaySek": 1200000,
+        "appliedKarensavdragSek": 240000,
+        "netEmployerSickPaySek": 960000,
+        "totalNetPayLossSek": 540000,
+        "estimatedMonthlyGrossWithFkSek": 5960000,
+        "estTaxSek": 3099200,
+        "estNetAfterTaxSek": 2860800
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Tax estimate enabled at 52% high-earner marginal rate on SEK 65,000/mo — 65k*12/52=15k; netSick=9600; loss=5400; gross=59600; 52% tax=30992; net=28608"
+      ]
+    },
+    {
+      "id": "O29",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "26000.00",
+        "sickWorkdays": "0",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "true",
+        "taxRatePct": "65"
+      },
+      "expected": {
+        "estimatedMonthlyGrossWithFkSek": 2600000,
+        "estTaxSek": 1690000,
+        "estNetAfterTaxSek": 910000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Tax estimate enabled at max 65% on SEK 26,000/mo (0 absence) — 26000*65%=16900; net=9100"
+      ]
+    },
+    {
+      "id": "O30",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "13000.00",
+        "sickWorkdays": "5",
+        "vabDays": "5",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 15600000,
+        "weeklySalarySek": 300000,
+        "weeklySickPaySek": 240000,
+        "appliedKarensavdragSek": 48000,
+        "netEmployerSickPaySek": 192000,
+        "vabIsCapped": false,
+        "vabDailyStatutorySek": 46560,
+        "vabDailyApprox80Sek": 48000,
+        "vabTotalBenefitSek": 232800
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Low salary SEK 13,000/mo (exact 52-week divisor: 3,000/wk) — 156k/52=3000/wk; 80%=2400; -480=1920; VAB 156k*0.776/260=465.60*5=2328.00"
+      ]
+    },
+    {
+      "id": "O31",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "1.00",
+        "sickWorkdays": "5",
+        "vabDays": "1",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 1200,
+        "weeklySalarySek": 23,
+        "weeklySickPaySek": 18,
+        "appliedKarensavdragSek": 4,
+        "netEmployerSickPaySek": 14,
+        "vabDailyStatutorySek": 4,
+        "vabDailyApprox80Sek": 4
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Minimum valid salary SEK 1.00/mo (100 öre) — 1200/52=23.08->23; 80%=18.4->18; 20%=3.6->4; net=14; VAB=1200*776/260000=3.58->4"
+      ]
+    },
+    {
+      "id": "O32",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-06-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "500000.00",
+        "sickWorkdays": "0",
+        "vabDays": "120",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "annualSalarySek": 600000000,
+        "vabIsCapped": true,
+        "vabCappedAnnualSek": 44400000,
+        "sgiCappedAnnualSek": 59200000,
+        "vabDailyStatutorySek": 132517,
+        "vabTotalBenefitSek": 15902040,
+        "vabSalaryDeductionSek": 276923077,
+        "vabNetPayImpactSek": 261021037,
+        "estimatedMonthlyGrossWithFkSek": 0
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Maximum valid salary SEK 500,000/mo (capped VAB & SGI, max 120 VAB days clamp) — 120 VAB days loss (2,610,210.37) > 1 mo salary (500,000) -> monthly gross clamped to 0"
+      ]
+    },
+    {
+      "id": "O33",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-01-01",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "52000.00",
+        "sickWorkdays": "5",
+        "vabDays": "0",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "netEmployerSickPaySek": 768000,
+        "appliedKarensavdragSek": 192000
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Boundary date: First active day 2026-01-01 (SEK 52,000/mo, 5 sick days) — 2026-01-01 start of 2026 PBB 59,200 window"
+      ]
+    },
+    {
+      "id": "O34",
+      "kind": "statutory-scenario",
+      "origin": "independent-hand-calculation",
+      "evaluationDate": "2026-12-31",
+      "ruleVersion": "se-vab-sjuklon-2026",
+      "input": {
+        "monthlySalarySek": "30000.00",
+        "sickWorkdays": "0",
+        "vabDays": "2",
+        "relapseWithin5Days": "false",
+        "vabFormula": "statutory_776",
+        "applyTaxEstimate": "false",
+        "taxRatePct": "30"
+      },
+      "expected": {
+        "vabDailyStatutorySek": 107446,
+        "vabDailyApprox80Sek": 110769,
+        "vabTotalBenefitSek": 214892
+      },
+      "sourceRefs": [
+        "https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab"
+      ],
+      "derivation": [
+        "Boundary date: Last active day 2026-12-31 (SEK 30,000/mo, 2 VAB days) — 2026-12-31 end of 2026 PBB 59,200 window"
+      ]
+    }
+  ]
+}

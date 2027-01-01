@@ -1,377 +1,238 @@
 <!doctype html>
-<html lang="en" data-region="SE">
+<html lang="sv" data-region="SE">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
-  <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="Sweden sick pay (80% Sjuklön minus 20% Karensavdrag) and Försäkringskassan VAB (~77.6% up to 7.5 PBB cap) calculator. 100% local and offline.">
+  <meta name="theme-color" content="#005b99">
+  <meta name="description" content="Calculate Sweden 2026 employer sick pay (80% Sjuklön minus 20% weekly Karensavdrag, 5-day relapse rule), Försäkringskassan VAB (2026 PBB SEK 59,200; 7.5 PBB cap SEK 444,000/yr; 77.6% statutory &amp; 80% benchmark), and 10 PBB SGI cap offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="SE Sjuklön &amp; VAB Calc">
-  <meta property="og:description" content="Calculate Swedish employer sick pay (Sjuklön &amp; Karensavdrag) and Försäkringskassan VAB benefit up to 7.5 PBB in exact öre.">
-  <title>SE Sjuklön &amp; VAB Calc</title>
+  <meta property="og:title" content="SE Sjuklön &amp; VAB Kalkylator (2026)">
+  <meta property="og:description" content="Offline calculator for Swedish employer sick pay (80% Sjuklön &amp; 20% Karensavdrag) and Försäkringskassan VAB up to 7.5 PBB (SEK 444,000/yr) in exact integer öre.">
+  <title>SE Sjuklön &amp; VAB Kalkylator (2026)</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://taione.goatcounter.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icons/app-192.png">
+  <link rel="icon" href="./icons/app-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="./icons/app-180.png">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
-  <script defer src="./calc.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-shell.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
-  <script defer src="./versions.js"></script>
   <!-- /web:head -->
 </head>
 <body>
-  <div id="fatalBanner" class="fatal-banner" role="alert" hidden>
-    <p data-text="fatalMessage">An unexpected error occurred. Your entries remain safely local.</p>
-    <button id="fatalRecoverBtn" type="button" data-text="fatalRecover">Reset &amp; reload</button>
-  </div>
-
-  <main>
-    <header class="app-header">
+  <a class="skip-link" href="#main" data-text="skipToMain">Hoppa till kalkylatorn</a>
+  <main id="main">
+    <header class="topbar">
       <div class="brand">
-        <strong data-text="appTitle">SE Sjuklön &amp; VAB</strong>
-        <span class="region-pill" dir="ltr">SE</span>
-        <small class="meta-ver" dir="ltr"><span id="version"></span> <span class="byline" data-text="betaByline">· Beta by TaiOne</span></small>
+        <div class="title-row">
+          <svg class="brand-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5"></rect>
+            <path d="M9 2v20M2 12h20" fill="none"></path>
+          </svg>
+          <strong data-text="appName">SE Sjuklön &amp; VAB 2026</strong>
+        </div>
+        <span class="sub" data-text="appSub">Sjuklönelagen &amp; FK · PBB 59 200 kr · VAB-tak 7,5 PBB (444 000 kr)</span>
       </div>
-      <button id="help" type="button" aria-label="Help &amp; Settings" aria-haspopup="dialog">?</button>
+      <div class="top-actions">
+        <label class="sr-only" for="langSelect" data-text="langLabel">Språk</label>
+        <select id="langSelect" class="lang-select" aria-label="Language">
+          <option value="sv" selected>SV</option>
+          <option value="en">EN</option>
+          <option value="zh-TW">繁體中文</option>
+        </select>
+        <a id="offline" class="btn-ghost" href="./offline.html" download="se-vab-sjuklon-offline.html" data-text="offlineSave" data-title="offlineTitle">Offline-fil</a>
+        <button id="aboutBtn" type="button" class="btn-ghost" data-text="about">Om</button>
+      </div>
     </header>
 
-    <div id="lawExpiryBanner" class="law-banner" role="status" hidden>
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
-        <line x1="12" y1="9" x2="12" y2="13"/>
-        <line x1="12" y1="17" x2="12.01" y2="17"/>
-      </svg>
-      <span data-text="lawExpiredBanner"></span>
+    <div class="law-banner" role="note">
+      <span class="law-pill" data-text="lawBadge">2026 PBB 59 200 kr · Sjuklön 80 % − 20 % karensavdrag (dag 1–14) · VAB 7,5 PBB (444 000 kr/år) · SGI 10 PBB (592 000 kr/år)</span>
     </div>
 
-    <nav class="tabs" role="tablist" aria-label="Sections">
-      <button id="tabSjuklon" type="button" role="tab" aria-selected="true" aria-controls="panelInputs" data-text="tabSjuklon">Sick Pay</button>
-      <button id="tabVab" type="button" role="tab" aria-selected="false" aria-controls="panelVab" data-text="tabVab">VAB</button>
-      <button id="tabSummary" type="button" role="tab" aria-selected="false" aria-controls="panelSummary" data-text="tabSummary">Summary</button>
-    </nav>
+    <div id="alertHost" class="alert-host" aria-live="polite"></div>
 
-    <div id="mobileLiveStrip" class="mobile-live-strip" aria-live="polite">
-      <div class="live-cell">
-        <span class="live-label" data-text="liveSjuklonLabel">Net Sjuklön</span>
-        <strong id="liveSjuklonVal" class="tabular" dir="ltr">0 kr</strong>
-      </div>
-      <div class="live-cell">
-        <span class="live-label" data-text="liveVabLabel">VAB (gross)</span>
-        <strong id="liveVabVal" class="tabular" dir="ltr">0 kr</strong>
-      </div>
-      <div class="live-cell">
-        <span class="live-label" data-text="liveImpactLabel">Pay impact</span>
-        <strong id="liveImpactVal" class="tabular" dir="ltr">0 kr</strong>
-      </div>
-    </div>
+    <section class="mobile-summary-strip" aria-label="Sjuklön &amp; VAB Summary">
+      <div class="ms-item"><span data-text="msSickPay">Netto sjuklön</span><strong id="msSickPayVal">5 907,70 kr</strong></div>
+      <div class="ms-item"><span data-text="msVabTotal">VAB totalt</span><strong id="msVabTotalVal">3 975,51 kr</strong></div>
+      <div class="ms-item"><span data-text="msNetLoss">Lönepåverkan</span><strong id="msNetLossVal">4 886,02 kr</strong></div>
+    </section>
 
-    <div class="workspace">
-      <div class="left-col">
-        <section id="panelInputs" class="panel is-active" aria-labelledby="tabSjuklon">
-          <div class="card card-compact">
-            <div class="card-head">
-              <h1 class="card-title" data-text="secIncomeTitle">1. Salary &amp; Schedule</h1>
-              <span class="muted-tag" data-text="regionTag">Sweden only · Sjuklönelagen &amp; Försäkringskassan</span>
-            </div>
-
-            <div class="seg-row">
-              <div class="seg-group" role="group" aria-label="Year">
-                <button id="year2025" type="button" class="seg-btn" data-text="year2025">2025</button>
-                <button id="year2026" type="button" class="seg-btn is-selected" data-text="year2026">2026</button>
-              </div>
-              <div class="seg-group" role="group" aria-label="Pay basis">
-                <button id="payMonthly" type="button" class="seg-btn is-selected" data-text="payMonthly">Monthly</button>
-                <button id="payHourly" type="button" class="seg-btn" data-text="payHourly">Hourly</button>
-              </div>
-            </div>
-
-            <div class="field-grid-2">
-              <label id="monthlyField" class="field">
-                <span data-text="monthlySalaryLabel">Monthly gross salary (SEK)</span>
-                <span class="input-box">
-                  <input id="monthlySalary" type="text" size="1" inputmode="decimal" autocomplete="off" placeholder="38000" dir="ltr">
-                  <span class="unit" dir="ltr">kr</span>
-                </span>
-              </label>
-              <label id="hourlyField" class="field" hidden>
-                <span data-text="hourlyWageLabel">Hourly gross wage (SEK/h)</span>
-                <span class="input-box">
-                  <input id="hourlyWage" type="text" size="1" inputmode="decimal" autocomplete="off" placeholder="220" dir="ltr">
-                  <span class="unit" dir="ltr">kr/h</span>
-                </span>
-              </label>
-              <label class="field">
-                <span data-text="weeklyHoursLabel">Weekly hours (h/wk)</span>
-                <span class="input-box">
-                  <input id="weeklyHours" type="text" size="1" inputmode="decimal" autocomplete="off" placeholder="40" dir="ltr">
-                  <span class="unit" dir="ltr">h</span>
-                </span>
-              </label>
-            </div>
-            <p class="field-hint"><span data-text="derivedHourlyHint">Derived hourly rate</span>: <strong id="derivedHourlyText" class="tabular" dir="ltr">0 kr/h</strong></p>
-          </div>
-
-          <div class="card card-compact">
-            <h2 class="card-title" data-text="secSjuklonTitle">2. Sick Leave (Days 1–14 · Employer)</h2>
-
-            <div class="preset-row" role="group" aria-label="Sick leave quick presets">
-              <button id="sickPreset0" type="button" class="preset-pill" data-text="preset0h">0 h</button>
-              <button id="sickPreset4" type="button" class="preset-pill" data-text="preset4h">4 h</button>
-              <button id="sickPreset8" type="button" class="preset-pill" data-text="preset8h">8 h</button>
-              <button id="sickPreset16" type="button" class="preset-pill is-selected" data-text="preset16h">16 h</button>
-              <button id="sickPreset40" type="button" class="preset-pill" data-text="preset40h">40 h</button>
-            </div>
-
-            <div class="field-grid-2">
-              <label class="field">
-                <span data-text="sickHoursLabel">Sick leave (hours)</span>
-                <span class="input-box">
-                  <input id="sickHours" type="text" size="1" inputmode="decimal" autocomplete="off" placeholder="16" dir="ltr">
-                  <span class="unit" dir="ltr">h</span>
-                </span>
-              </label>
-              <label class="field">
-                <span data-text="sickDaysLabel">Calendar days in spell</span>
-                <span class="input-box">
-                  <input id="sickCalendarDays" type="text" size="1" inputmode="numeric" autocomplete="off" placeholder="2" dir="ltr">
-                  <span class="unit" dir="ltr">d</span>
-                </span>
-              </label>
-            </div>
-
-            <label class="check-row">
-              <input id="relapseToggle" type="checkbox">
-              <span data-text="relapseLabel">Relapse within 5 calendar days (no new Karensavdrag)</span>
-            </label>
-
-            <details id="secExceptions" class="sub-details">
-              <summary data-text="secExceptions">Dates, relapse rule &amp; optional settings</summary>
-              <div class="details-body">
-                <div class="field-grid-2">
-                  <label class="field">
-                    <span data-text="sickStartDateLabel">First sick day</span>
-                    <input id="sickStartDate" class="date-input" type="date" size="1" dir="ltr">
-                  </label>
-                  <label class="field">
-                    <span data-text="sickEndDateLabel">Last sick day</span>
-                    <input id="sickEndDate" class="date-input" type="date" size="1" dir="ltr">
-                  </label>
-                  <label class="field span-2">
-                    <span data-text="prevSickEndDateLabel">Previous spell last day</span>
-                    <input id="prevSickEndDate" class="date-input" type="date" size="1" dir="ltr">
-                  </label>
-                </div>
-                <p class="field-hint" data-text="dateHint"></p>
-
-                <label class="check-row">
-                  <input id="useCustomSgi" type="checkbox">
-                  <span data-text="useCustomSgiLabel">Use custom annual SGI</span>
-                </label>
-                <label id="customSgiField" class="field" hidden>
-                  <span data-text="customAnnualSgiLabel">Annual SGI (SEK/yr)</span>
-                  <span class="input-box">
-                    <input id="customAnnualSgi" type="text" size="1" inputmode="decimal" autocomplete="off" placeholder="456000" dir="ltr">
-                    <span class="unit" dir="ltr">kr</span>
-                  </span>
-                </label>
-
-                <label class="check-row">
-                  <input id="applyTaxEstimate" type="checkbox">
-                  <span data-text="applyTaxLabel">Show preliminary tax estimate</span>
-                </label>
-                <label id="taxRateField" class="field" hidden>
-                  <span data-text="taxRateLabel">Tax rate (%)</span>
-                  <span class="input-box">
-                    <input id="taxRatePct" type="text" size="1" inputmode="decimal" autocomplete="off" placeholder="30" dir="ltr">
-                    <span class="unit" dir="ltr">%</span>
-                  </span>
-                </label>
-              </div>
-            </details>
-          </div>
-        </section>
-
-        <section id="panelVab" class="panel" aria-labelledby="tabVab">
-          <div class="card card-compact">
-            <h2 class="card-title" data-text="secVabTitle">3. VAB — Care of Sick Child</h2>
-
-            <div class="vab-input-row">
-              <div class="preset-row" role="group" aria-label="VAB quick presets">
-                <button id="vabPreset0" type="button" class="preset-pill" data-text="preset0h">0 h</button>
-                <button id="vabPreset4" type="button" class="preset-pill" data-text="preset4h">4 h</button>
-                <button id="vabPreset8" type="button" class="preset-pill is-selected" data-text="preset8h">8 h</button>
-                <button id="vabPreset16" type="button" class="preset-pill" data-text="preset16h">16 h</button>
-              </div>
-              <label class="field vab-hours-field">
-                <span data-text="vabHoursLabel">VAB absence (hours)</span>
-                <span class="input-box">
-                  <input id="vabHours" type="text" size="1" inputmode="decimal" autocomplete="off" placeholder="8" dir="ltr">
-                  <span class="unit" dir="ltr">h</span>
-                </span>
-              </label>
-            </div>
-
-            <div class="cap-meter">
-              <div class="cap-top">
-                <span data-text="vabCapTitle">VAB SGI ceiling (7.5 PBB)</span>
-                <span id="vabCapStatus" class="cap-badge is-ok" data-text="vabBelowCap">Within VAB cap</span>
-              </div>
-              <div class="bar-track" aria-hidden="true">
-                <div id="vabCapBar" class="bar-fill"></div>
-              </div>
-              <div class="cap-meta tabular">
-                <span id="vabSgiMeta" dir="ltr">0 kr</span>
-                <span id="vabCapLimitMeta" dir="ltr">444 000 kr</span>
-              </div>
-            </div>
-
-            <p class="field-hint" data-text="vabRuleNote"></p>
-          </div>
-        </section>
-
-        <div id="utilityActions" class="utility-actions">
-          <button id="loadSampleBtn" type="button" class="btn-secondary" data-text="loadSample">Load sample</button>
-          <button id="resetBtn" type="button" class="btn-ghost-danger" data-text="resetBtn">Reset</button>
-          <button id="undoBtn" type="button" class="btn-secondary" data-text="undoBtn" hidden>Undo</button>
+    <div class="calc-grid">
+      <section class="panel inputs-panel" aria-labelledby="inputsHeading">
+        <div class="section-head">
+          <h1 id="inputsHeading" data-text="inputsHeading">Lön, sjukfrånvaro &amp; VAB (2026)</h1>
+          <button id="resetBtn" type="button" class="btn-sm" data-text="resetBtn">Nollställ</button>
         </div>
-      </div>
 
-      <section id="panelSummary" class="panel right-col" aria-labelledby="tabSummary">
-        <div class="card summary-card" id="summaryCard">
-          <div class="print-head">
-            <strong data-text="appTitle">SE Sjuklön &amp; VAB</strong>
-            <span data-text="printSubhead">Sweden · Sjuklönelagen &amp; Försäkringskassan</span>
+        <div class="preset-row" role="group" aria-label="Quick scenarios">
+          <button type="button" class="chip" data-preset="belowCap30k" data-text="presetBelow30k">30k · Under tak</button>
+          <button type="button" class="chip" data-preset="vabCapCliff37k" data-text="presetCliff37k">37k · VAB-tak</button>
+          <button type="button" class="chip" data-preset="aboveCap50k" data-text="presetAbove50k">50k · Över tak</button>
+          <button type="button" class="chip" data-preset="relapse52k" data-text="presetRelapse52k">52k · Återinsjuknande</button>
+        </div>
+
+        <div class="fields-grid">
+          <div class="field field-wide">
+            <label for="monthlySalarySek" data-text="lblSalary">Månadslön före skatt (SEK)</label>
+            <input id="monthlySalarySek" name="monthlySalarySek" type="text" inputmode="decimal" autocomplete="off" value="40000.00">
+            <small class="hint" data-text="hintSalary">Bruttomånadslön 1,00–500 000,00 kr (utan mellanslag). Årsinkomst = 12 × månadslön.</small>
           </div>
-
-          <div class="summary-top">
-            <h2 class="card-title" data-text="summaryHeading">Breakdown · Sjuklön &amp; VAB</h2>
-            <span id="summaryYearBadge" class="year-pill tabular" dir="ltr">2026 · PBB 59 200 kr</span>
+          <div class="field">
+            <label for="sickWorkdays" data-text="lblSickDays">Sjukdagar (arbetsdagar, 0–10)</label>
+            <input id="sickWorkdays" name="sickWorkdays" type="text" inputmode="numeric" autocomplete="off" value="5">
+            <small class="hint" data-text="hintSickDays">Arbetsdagar inom arbetsgivarens dag 1–14 (5 arbetsdagar/vecka). Dag 6+ kräver läkarintyg.</small>
           </div>
-
-          <div class="kpi-grid">
-            <div class="kpi-card is-accent">
-              <span class="kpi-label" data-text="kpiNetSjuklon">Net Sjuklön</span>
-              <strong id="kpiNetSjuklonVal" class="kpi-val tabular" dir="ltr">0 kr</strong>
-              <span class="kpi-sub" data-text="kpiSickSub">80% sick pay minus deduction</span>
-            </div>
-            <div class="kpi-card">
-              <span class="kpi-label" data-text="kpiKarens">Karensavdrag</span>
-              <strong id="kpiKarensVal" class="kpi-val tabular" dir="ltr">0 kr</strong>
-              <span id="kpiKarensSub" class="kpi-sub" data-text="kpiKarensSub">20% of weekly sick pay</span>
-            </div>
-            <div class="kpi-card is-accent">
-              <span class="kpi-label" data-text="kpiVabBenefit">VAB Benefit (gross)</span>
-              <strong id="kpiVabVal" class="kpi-val tabular" dir="ltr">0 kr</strong>
-              <span id="kpiVabSub" class="kpi-sub">7.5 PBB</span>
-            </div>
-            <div class="kpi-card is-warn">
-              <span class="kpi-label" data-text="kpiNetImpact">Total pay impact</span>
-              <strong id="kpiImpactVal" class="kpi-val tabular" dir="ltr">0 kr</strong>
-              <span class="kpi-sub" data-text="kpiImpactSub">Difference vs. full salary</span>
-            </div>
+          <div class="field">
+            <label for="vabDays" data-text="lblVabDays">VAB-dagar (heldagar, 0–120)</label>
+            <input id="vabDays" name="vabDays" type="text" inputmode="numeric" autocomplete="off" value="3">
+            <small class="hint" data-text="hintVabDays">Hela VAB-dagar hos Försäkringskassan (260 arbetsdagar/år).</small>
           </div>
-
-          <ul id="milestoneList" class="milestone-list" aria-live="polite"></ul>
-
-          <div class="table-wrap">
-            <h3 class="sub-heading" data-text="breakdownTitle">Itemized Calculation (exact öre)</h3>
-            <table class="calc-table">
-              <thead>
-                <tr>
-                  <th scope="col" data-text="colItem">Item</th>
-                  <th scope="col" data-text="colBasis">Rule / Basis</th>
-                  <th scope="col" class="num" data-text="colAmount">Amount</th>
-                </tr>
-              </thead>
-              <tbody id="breakdownBody"></tbody>
-            </table>
+          <div class="field field-wide">
+            <label for="relapseWithin5Days" data-text="lblRelapse">Återinsjuknande inom 5 kalenderdagar</label>
+            <select id="relapseWithin5Days" name="relapseWithin5Days">
+              <option value="false" data-text="optRelapseNo" selected>Nej (normalt karensavdrag 20 %)</option>
+              <option value="true" data-text="optRelapseYes">Ja (inget nytt karensavdrag)</option>
+            </select>
+            <small class="hint" data-text="hintRelapse">Återinsjuknanderegeln: nytt sjukfall inom 5 kalenderdagar ger 0 kr i karensavdrag.</small>
           </div>
-
-          <div class="summary-actions">
-            <button id="printBtn" type="button" class="btn-primary">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="6 9 6 2 18 2 18 9"/>
-                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
-                <rect x="6" y="14" width="12" height="8"/>
-              </svg>
-              <span data-text="printBtn">Print / A4 PDF</span>
-            </button>
-            <button id="exportCsvBtn" type="button" class="btn-secondary">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-                <line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
-              <span data-text="exportCsvBtn">Export CSV</span>
-            </button>
-            <button id="copySummaryBtn" type="button" class="btn-secondary">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-              </svg>
-              <span data-text="copySummaryBtn">Copy summary</span>
-            </button>
+          <div class="field field-wide">
+            <label for="vabFormula" data-text="lblVabFormula">VAB-beräkningsmodell</label>
+            <select id="vabFormula" name="vabFormula">
+              <option value="statutory_776" data-text="optFormulaStatutory" selected>Lagstadgad FK-faktor 77,6 % (0,97 × 80 %)</option>
+              <option value="approx_80" data-text="optFormulaApprox80">Förenklad riktlinje 80 %</option>
+            </select>
+            <small class="hint" data-text="hintVabFormula">Socialförsäkringsbalken använder 0,97 × 80 % (77,6 %). Båda dagsbeloppen visas i tabellen.</small>
+          </div>
+          <div class="field">
+            <label for="applyTaxEstimate" data-text="lblApplyTax">Preliminärskatt (uppskattning)</label>
+            <select id="applyTaxEstimate" name="applyTaxEstimate">
+              <option value="false" data-text="optTaxNo" selected>Visa före skatt (brutto)</option>
+              <option value="true" data-text="optTaxYes">Visa schablonskatt</option>
+            </select>
+            <small class="hint" data-text="hintApplyTax">Valfri schablonberäkning på uppskattad månadsinkomst inkl. sjuklön och VAB.</small>
+          </div>
+          <div class="field">
+            <label for="taxRatePct" data-text="lblTaxRate">Skattesats (%, 0–65)</label>
+            <input id="taxRatePct" name="taxRatePct" type="text" inputmode="numeric" autocomplete="off" value="30">
+            <small class="hint" data-text="hintTaxRate">Gäller endast när preliminärskatt är aktiverad (t.ex. 30 %).</small>
           </div>
         </div>
 
-        <aside id="disclaimerCard" class="disclaimer-card" aria-label="Disclaimer">
-          <strong data-text="disclaimerTitle">Important Notice &amp; Disclaimer</strong>
-          <p data-text="disclaimerBody"></p>
-        </aside>
+        <div class="storage-bar">
+          <label class="toggle-label">
+            <input id="saveToggle" type="checkbox">
+            <span data-text="saveToggle">Spara i denna webbläsare</span>
+          </label>
+          <div class="clear-controls">
+            <button id="clearSavedBtn" type="button" class="btn-sm" hidden data-text="clearSaved">Rensa sparade data</button>
+            <button id="confirmClearBtn" type="button" class="btn-sm btn-danger" hidden data-text="confirmClear">Bekräfta rensning?</button>
+            <button id="cancelClearBtn" type="button" class="btn-sm" hidden data-text="cancelBtn">Avbryt</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel results-panel" aria-labelledby="resultsHeading">
+        <div class="section-head">
+          <h2 id="resultsHeading" data-text="resultsHeading">Uträkning · Sjuklön &amp; VAB</h2>
+          <div class="action-row">
+            <button id="copyBtn" type="button" class="btn-sm" data-text="copyBtn">Kopiera</button>
+            <button id="csvBtn" type="button" class="btn-sm" data-text="csvBtn">Exportera CSV</button>
+            <button id="shareBtn" type="button" class="btn-sm" data-text="shareBtn">Dela</button>
+            <button id="printBtn" type="button" class="btn-sm" data-text="printBtn">Skriv ut A4</button>
+          </div>
+        </div>
+
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi kpi-primary">
+            <span class="kpi-label" data-text="kpiNetSick">Netto sjuklön</span>
+            <strong id="kpiNetSickVal" class="kpi-value">5 907,70 kr</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiKarens">Karensavdrag</span>
+            <strong id="kpiKarensVal" class="kpi-value">1 476,92 kr</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiVabTotal">VAB-ersättning</span>
+            <strong id="kpiVabTotalVal" class="kpi-value">3 975,51 kr</strong>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label" data-text="kpiNetLoss">Total löneskillnad</span>
+            <strong id="kpiNetLossVal" class="kpi-value">4 886,02 kr</strong>
+          </div>
+        </div>
+
+        <div class="breakdown-block">
+          <h3 data-text="breakdownHeading">Specificerad uträkning (öre-exakt · 2026)</h3>
+          <dl class="kv-list">
+            <div><dt data-text="rowPbb">Prisbasbelopp 2026 (PBB)</dt><dd id="rowPbbVal">—</dd></div>
+            <div><dt data-text="rowAnnualSalary">Årslön (12 × månadslön)</dt><dd id="rowAnnualSalaryVal">—</dd></div>
+            <div><dt data-text="rowWeeklySick">Genomsnittlig veckosjuklön (80 %)</dt><dd id="rowWeeklySickVal">—</dd></div>
+            <div><dt data-text="rowSickDed">Löneavdrag vid sjukdom</dt><dd id="rowSickDedVal">—</dd></div>
+            <div><dt data-text="rowGrossSick">Bruttosjuklön före karens (80 %)</dt><dd id="rowGrossSickVal">—</dd></div>
+            <div><dt data-text="rowKarens">Tillämpat karensavdrag</dt><dd id="rowKarensVal">—</dd></div>
+            <div><dt data-text="rowNetSick">Utbetald sjuklön (arbetsgivare)</dt><dd id="rowNetSickVal">—</dd></div>
+            <div><dt data-text="rowVabCap">VAB SGI-underlag (tak 7,5 PBB = 444 000 kr)</dt><dd id="rowVabCapVal">—</dd></div>
+            <div><dt data-text="rowVabDailyStat">VAB per arbetsdag (lagstadgad 77,6 %)</dt><dd id="rowVabDailyStatVal">—</dd></div>
+            <div><dt data-text="rowVabDaily80">VAB per arbetsdag (förenklad 80 %)</dt><dd id="rowVabDaily80Val">—</dd></div>
+            <div><dt data-text="rowVabDed">Löneavdrag vid VAB</dt><dd id="rowVabDedVal">—</dd></div>
+            <div><dt data-text="rowVabTotal">VAB-ersättning totalt (vald modell)</dt><dd id="rowVabTotalVal">—</dd></div>
+            <div><dt data-text="rowFkDay15">FK Sjukpenning ref. dag 15+ (tak 10 PBB)</dt><dd id="rowFkDay15Val">—</dd></div>
+            <div><dt data-text="rowEstGross">Uppskattad bruttomånad inkl. FK</dt><dd id="rowEstGrossVal">—</dd></div>
+            <div><dt data-text="rowEstTax">Preliminärskatt (schablon)</dt><dd id="rowEstTaxVal">—</dd></div>
+            <div><dt data-text="rowEstNet">Uppskattad nettoutbetalning</dt><dd id="rowEstNetVal">—</dd></div>
+          </dl>
+        </div>
+
+        <p id="toastStatus" class="toast-status" role="status" aria-live="polite"></p>
+        <div id="manualCopyBox" class="manual-copy-box" hidden>
+          <div class="section-head">
+            <label for="manualCopyArea" data-text="manualCopyLabel">Urklipp blockerat — markera och kopiera texten nedan:</label>
+            <button id="closeManualCopyBtn" type="button" class="btn-sm" data-text="close">Stäng</button>
+          </div>
+          <textarea id="manualCopyArea" readonly rows="4"></textarea>
+        </div>
       </section>
     </div>
+
+    <section class="panel sources-panel" aria-labelledby="sourcesHeading">
+      <h2 id="sourcesHeading" data-text="sourcesHeading">Rättslig grund (2026) &amp; avgränsningar</h2>
+      <p class="caveat" data-text="caveatText"></p>
+      <ul class="source-list">
+        <li><a href="https://www.regeringen.se/" target="_blank" rel="noopener noreferrer">Regeringskansliet / SCB — Prisbasbelopp 2026 (59 200 kr → 7,5 PBB VAB-tak 444 000 kr · 10 PBB SGI-tak 592 000 kr)</a></li>
+        <li><a href="https://www.forsakringskassan.se/privatperson/foralder/vard-av-barn-vab" target="_blank" rel="noopener noreferrer">Försäkringskassan — Sjuklön (80 % &amp; 20 % karensavdrag dag 1–14) &amp; Vård av barn / VAB</a></li>
+      </ul>
+    </section>
   </main>
 
-  <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help &amp; Settings</h2>
-      <button id="close" aria-label="Close">×</button>
-    </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
+  <dialog id="aboutDialog" aria-labelledby="aboutTitle">
+    <div class="dialog-head">
+      <h2 id="aboutTitle" data-text="about">Om</h2>
+      <button id="closeAboutBtn" type="button" class="btn-sm" data-text="close">Stäng</button>
     </div>
-    <button id="share" type="button" data-text="share">Share tool</button>
-    <div class="help-legal">
-      <p data-text="helpScopeNote"></p>
-      <strong data-text="disclaimerTitle">Important Notice &amp; Disclaimer</strong>
-      <p data-text="disclaimerBody"></p>
-    </div>
+    <p data-text="aboutBody"></p>
+    <p class="meta-line">Rule Set: <code>se-vab-sjuklon-2026</code> · <span id="activeVersion">v002</span> · <a href="./LICENSE" dir="ltr">MIT License</a> · <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer">webApps</a></p>
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
-    <p data-text="browserUpdates"></p>
-    <span id="updateStatus" role="status"></span>
-    <a id="offline" href="./offline.html" download="se-vab-sjuklon.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
-    </a>
-    <p data-text="downloadHelp"></p>
-    <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
-      <p data-text="pastHint"></p>
-      <p id="versionNotice" role="status" hidden></p>
-      <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
-    </details>
-    <h3>iPhone / iPad</h3>
-    <p data-text="installApple"></p>
-    <h3>Android</h3>
-    <p data-text="installAndroid"></p>
+    <div class="update-row">
+      <span data-text="browserUpdates">Automatiska onlineuppdateringar</span>
+      <button id="update" type="button" class="btn-sm" hidden data-text="checkUpdate">Sök efter uppdateringar</button>
+      <span id="updateStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div id="versions" hidden>
+      <p id="versionNotice"></p>
+      <div id="pastVersions"></div>
+      <button id="allVersions" type="button" class="btn-sm" hidden></button>
+    </div>
     <!-- /web:install -->
-    <footer>
-      <p data-text="author"></p>
-      <div class="footer-links">
-        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=se-vab-sjuklon&amp;v=v001&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
-        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
-      </div>
-    </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
 </body>
 </html>

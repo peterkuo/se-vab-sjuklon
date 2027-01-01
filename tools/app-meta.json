@@ -1,0 +1,50 @@
+{
+  "slug": "se-vab-sjuklon",
+  "region": "SE",
+  "defaultLang": "sv",
+  "themeColor": "#005b99",
+  "bgColor": "#f7f7f4",
+  "displayNameEn": "Sweden Sick Pay & VAB",
+  "displayNameZh": "瑞典病假扣減與 VAB 給付",
+  "shortName": "SE Sjuklön & VAB",
+  "descriptionEn": "Calculate Sweden 2026 employer sick pay (80% Sjuklön minus 20% weekly Karensavdrag, 5-day relapse rule), Försäkringskassan VAB (2026 PBB SEK 59,200; 7.5 PBB cap SEK 444,000/yr; 77.6% statutory & 80% benchmark), and 10 PBB Sjukpenning cap offline.",
+  "langs": ["sv", "en", "zh-TW"],
+  "presets": {
+    "belowCap30k": {
+      "monthlySalarySek": "30000.00",
+      "sickWorkdays": "3",
+      "vabDays": "2",
+      "relapseWithin5Days": "false",
+      "vabFormula": "statutory_776",
+      "applyTaxEstimate": "false",
+      "taxRatePct": "30"
+    },
+    "vabCapCliff37k": {
+      "monthlySalarySek": "37000.00",
+      "sickWorkdays": "5",
+      "vabDays": "3",
+      "relapseWithin5Days": "false",
+      "vabFormula": "statutory_776",
+      "applyTaxEstimate": "false",
+      "taxRatePct": "30"
+    },
+    "aboveCap50k": {
+      "monthlySalarySek": "50000.00",
+      "sickWorkdays": "5",
+      "vabDays": "4",
+      "relapseWithin5Days": "false",
+      "vabFormula": "statutory_776",
+      "applyTaxEstimate": "false",
+      "taxRatePct": "30"
+    },
+    "relapse52k": {
+      "monthlySalarySek": "52000.00",
+      "sickWorkdays": "5",
+      "vabDays": "0",
+      "relapseWithin5Days": "true",
+      "vabFormula": "statutory_776",
+      "applyTaxEstimate": "false",
+      "taxRatePct": "30"
+    }
+  }
+}

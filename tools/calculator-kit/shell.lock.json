@@ -1,0 +1,14 @@
+{
+  "shellVersion": "1.1.0-shell",
+  "slug": "se-vab-sjuklon",
+  "defaultLang": "sv",
+  "accent": "#1d4e89",
+  "accentSoft": "#e6effa",
+  "hashes": {
+    "calc-shell.js": "b0179bcbbbf1a5904df55312889423a5b1330aedc36fe9255d317654d29b877f",
+    "sw.js": "583d018c8d29108cbefda4fbf83e421eb59ebe759392a3df58c3976e06f15ecc",
+    "site.js": "b08c79eefff2ea9fda8d1c170d531e17374dd9048864c7d29dc6c2a3c3577ace",
+    "download.js": "cdad99d3be4c4949f7ab0c7db99825ef0d4ff6a8c4aa308516d6e9304b6f69c7",
+    "style.css": "fef99856b15acbc094d6726bec664b940ea18cddfb7b0d15ef0b41f6c3c34003"
+  }
+}

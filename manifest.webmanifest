@@ -1,12 +1,11 @@
 {
-  "name": "SE Sjuklön & VAB Calc",
-  "short_name": "Sjuklön & VAB",
-  "lang": "en",
+  "name": "SE Sjuklön & VAB Kalkylator (2026)",
+  "short_name": "SE Sjuklön & VAB",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f3ec",
-  "theme_color": "#f5f3ec",
+  "background_color": "#f7f7f4",
+  "theme_color": "#005b99",
   "icons": [
     {
       "src": "./icons/app-192.png",
